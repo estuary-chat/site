@@ -1,0 +1,28 @@
+# Estuary's Matrix push gateway (Sygnal, see sygnal.yaml). Goes to
+# /etc/systemd/system/estuary-push.service.
+[Unit]
+Description=Estuary push gateway (Sygnal)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=estuary-push
+Group=estuary-push
+Environment=SYGNAL_CONF=/etc/estuary-push/sygnal.yaml
+ExecStart=/opt/estuary-push/bin/python /opt/estuary-push/run-sygnal.py
+Restart=on-failure
+RestartSec=5
+# It only needs to read its config and key, and make outgoing HTTPS requests.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

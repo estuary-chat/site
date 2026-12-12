@@ -1,0 +1,47 @@
+# Estuary's Matrix push gateway: Sygnal (element-hq/sygnal v0.17.0, used unmodified), at
+# https://estuary.devs.surf/_matrix/push/v1/notify through Caddy. Homeservers send it a pushed
+# message's room and event ids (Estuary registers its pushers as `event_id_only`); it hands them
+# to Firebase, which wakes the phone. Nothing is stored, and only warnings are logged: no access
+# lines, no ids, no addresses.
+#
+# Goes to /etc/estuary-push/sygnal.yaml (see README.md). Replace FIREBASE_PROJECT_ID.
+log:
+  setup:
+    version: 1
+    formatters:
+      normal:
+        format: "%(levelname)s %(name)s %(message)s"
+    handlers:
+      journal:
+        class: "logging.StreamHandler"
+        formatter: "normal"
+        stream: "ext://sys.stderr"
+    loggers:
+      sygnal.access:
+        propagate: false
+        handlers: ["journal"]
+        level: "ERROR"
+      sygnal:
+        propagate: false
+        handlers: ["journal"]
+        level: "WARNING"
+    root:
+      handlers: ["journal"]
+      level: "WARNING"
+    disable_existing_loggers: false
+
+http:
+  # Only Caddy talks to it.
+  bind_addresses: ['127.0.0.1']
+  port: 5000
+
+apps:
+  # Estuary through Firebase (the app's pushers use this app id).
+  chat.estuary:
+    type: gcm
+    api_version: v1
+    project_id: FIREBASE_PROJECT_ID
+    service_account_file: /etc/estuary-push/service-account.json
+    # Counts can't be right for encrypted rooms (the homeserver can't read them), and the app
+    # doesn't need them.
+    send_badge_counts: false
