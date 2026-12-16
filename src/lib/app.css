@@ -1,0 +1,231 @@
+/*
+ * Estuary's look, taken from the app (shared/…/ui/theme in estuary-chat/app): Material 3 colours
+ * generated from the brand orange #F26B1D (SchemeFidelity, standard contrast), the same values in
+ * light and dark; Quicksand, with Medium for running text and Bold for titles; and corners rounder
+ * than Material's.
+ */
+
+/* Quicksand: the app's own file, unmodified (one variable font, weights 300–700). SIL Open Font
+   License 1.1, in OFL.txt next to it and in the font's own metadata. */
+@font-face {
+	font-family: 'Quicksand';
+	src: url('./fonts/quicksand.ttf') format('truetype');
+	font-weight: 300 700;
+	font-style: normal;
+	font-display: swap;
+}
+
+:root {
+	color-scheme: light dark;
+
+	--brand: #f26b1d;
+	--primary: #a14000;
+	--on-primary: #ffffff;
+	--primary-container: #f26b1d;
+	--on-primary-container: #511c00;
+	--primary-fixed: #ffdbcc;
+	--on-primary-fixed: #351000;
+	--secondary-container: #fea67e;
+	--on-secondary-container: #783a1a;
+	--surface: #fff8f6;
+	--on-surface: #251913;
+	--on-surface-variant: #594237;
+	--outline: #8c7166;
+	--outline-variant: #e0c0b2;
+	--surface-container-lowest: #ffffff;
+	--surface-container-low: #fff1ec;
+	--surface-container: #ffeae1;
+	--surface-container-high: #fce3d9;
+	--surface-container-highest: #f6ded4;
+	--whatsapp: #25d366;
+	/* Shadows: warm and soft in light mode, plain black in dark. */
+	--shadow-tint: 81 28 0;
+	--shadow-strength: 0.12;
+
+	--font:
+		'Quicksand', ui-rounded, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+
+	/* The app's shapes: small 12, medium 16, large 24, cards 28, pills. */
+	--radius-s: 12px;
+	--radius-m: 16px;
+	--radius-l: 24px;
+	--radius-xl: 28px;
+	--radius-full: 999px;
+
+	--page: 72rem;
+	--gutter: clamp(1.25rem, 5vw, 3rem);
+	--section: clamp(5rem, 12vw, 9rem);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--primary: #ffb694;
+		--on-primary: #571f00;
+		--secondary-container: #723516;
+		--on-secondary-container: #f6a078;
+		--surface: #1c110b;
+		--on-surface: #f6ded4;
+		--on-surface-variant: #e0c0b2;
+		--outline: #a88b7e;
+		--outline-variant: #594237;
+		--surface-container-lowest: #170c07;
+		--surface-container-low: #251913;
+		--surface-container: #2a1d17;
+		--surface-container-high: #352721;
+		--surface-container-highest: #40322b;
+		--shadow-tint: 0 0 0;
+		--shadow-strength: 0.45;
+	}
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	html {
+		scroll-behavior: smooth;
+	}
+}
+
+body {
+	margin: 0;
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+	background: var(--surface);
+	color: var(--on-surface);
+	font-family: var(--font);
+	font-size: 1.0625rem;
+	font-weight: 500;
+	line-height: 1.65;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+main {
+	flex: 1;
+}
+
+h1,
+h2,
+h3 {
+	margin: 0;
+	font-weight: 700;
+	line-height: 1.15;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+}
+
+p {
+	margin: 0;
+	text-wrap: pretty;
+}
+
+a {
+	color: var(--primary);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.22em;
+}
+
+a:hover {
+	text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+	outline: 3px solid var(--primary);
+	outline-offset: 3px;
+}
+
+::selection {
+	background: var(--primary-fixed);
+	color: var(--on-primary-fixed);
+}
+
+svg {
+	flex-shrink: 0;
+}
+
+/* The page's width, with room at the sides. */
+.wrap {
+	width: 100%;
+	max-width: calc(var(--page) + 2 * var(--gutter));
+	margin-inline: auto;
+	padding-inline: var(--gutter);
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* Buttons, as in the app: pills with a state layer on hover and press. */
+.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	min-height: 3.25rem;
+	padding: 0 1.75rem;
+	border-radius: var(--radius-full);
+	font-size: 1rem;
+	font-weight: 700;
+	letter-spacing: 0.01em;
+	line-height: 1;
+	text-decoration: none;
+	transition:
+		background-color 0.2s ease,
+		box-shadow 0.2s ease;
+}
+
+.button.filled {
+	background: var(--primary);
+	color: var(--on-primary);
+}
+
+.button.filled:hover {
+	background: color-mix(in srgb, var(--primary), var(--on-primary) 8%);
+	box-shadow:
+		0 1px 2px rgb(var(--shadow-tint) / 0.2),
+		0 4px 12px -2px rgb(var(--shadow-tint) / var(--shadow-strength));
+}
+
+.button.filled:active {
+	background: color-mix(in srgb, var(--primary), var(--on-primary) 12%);
+}
+
+.button.quiet {
+	background: var(--surface-container-high);
+	color: var(--on-surface);
+}
+
+.button.quiet:hover {
+	background: color-mix(in srgb, var(--surface-container-high), var(--on-surface) 8%);
+}
+
+.button.quiet:active {
+	background: color-mix(in srgb, var(--surface-container-high), var(--on-surface) 12%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		transition: none !important;
+	}
+}

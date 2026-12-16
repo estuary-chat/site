@@ -1,108 +1,178 @@
 <script>
+	import '#lib/app.css';
+	import font from '#lib/fonts/quicksand.ttf?url';
+	import { page } from '$app/state';
 	import Mark from '#lib/Mark.svelte';
+	import { source } from '#lib/release.js';
 
 	let { children } = $props();
+
+	const current = (path) => (page.url.pathname === path ? 'page' : undefined);
 </script>
 
-<header>
-	<a class="brand" href="/">
-		<Mark size={32} />
+<svelte:head>
+	<link rel="preload" href={font} as="font" type="font/ttf" crossorigin="anonymous" />
+</svelte:head>
+
+<a class="skip" href="#content">Skip to content</a>
+
+<header class="wrap">
+	<a class="brand" href="/" aria-current={current('/')}>
+		<Mark size={36} />
 		<span>Estuary</span>
 	</a>
+	<nav aria-label="Main">
+		<a href="/#download">Download</a>
+		<!-- Wide screens only; on phones they're in the footer. -->
+		<a class="wide" href="/privacy" aria-current={current('/privacy')}>Privacy</a>
+		<a class="wide" href={source}>GitHub</a>
+	</nav>
 </header>
 
-<main>
+<main id="content" tabindex="-1">
 	{@render children()}
 </main>
 
 <footer>
-	<nav>
-		<a href="/privacy">Privacy policy</a>
-		<span aria-hidden="true">·</span>
-		<a href="mailto:contact@sanyamseac.rf.gd">contact@sanyamseac.rf.gd</a>
-	</nav>
-	<p>Estuary is not affiliated with WhatsApp, Meta or the Matrix.org Foundation.</p>
+	<div class="wrap columns">
+		<div class="about">
+			<a class="brand small" href="/">
+				<Mark size={28} />
+				<span>Estuary</span>
+			</a>
+			<p>Matrix and WhatsApp, in one inbox.</p>
+		</div>
+		<nav aria-label="Footer">
+			<a href="/#download">Download</a>
+			<a href="/privacy">Privacy policy</a>
+			<a href={source}>Source code</a>
+			<a href="mailto:contact@sanyamseac.rf.gd">contact@sanyamseac.rf.gd</a>
+		</nav>
+	</div>
+	<div class="wrap">
+		<p class="fine">Estuary is not affiliated with WhatsApp, Meta or the Matrix.org Foundation.</p>
+	</div>
 </footer>
 
 <style>
-	:global(:root) {
-		--orange: #f26b1d;
-		--text: #1f1b18;
-		--muted: #6b625c;
-		--surface: #fffaf6;
-		--card: #ffffff;
-		--line: #eee3da;
-		color-scheme: light dark;
+	.skip {
+		position: absolute;
+		top: 0.75rem;
+		left: 0.75rem;
+		z-index: 10;
+		padding: 0.75rem 1.25rem;
+		border-radius: var(--radius-full);
+		background: var(--primary);
+		color: var(--on-primary);
+		font-weight: 700;
+		text-decoration: none;
+		transform: translateY(-200%);
 	}
 
-	@media (prefers-color-scheme: dark) {
-		:global(:root) {
-			--orange: #ff9a5c;
-			--text: #f3ece6;
-			--muted: #b3a79e;
-			--surface: #17120f;
-			--card: #221b17;
-			--line: #3a2f28;
-		}
+	.skip:focus-visible {
+		transform: none;
 	}
 
-	:global(body) {
-		margin: 0;
-		background: var(--surface);
-		color: var(--text);
-		font:
-			17px/1.6 system-ui,
-			-apple-system,
-			'Segoe UI',
-			Roboto,
-			sans-serif;
-	}
-
-	:global(a) {
-		color: var(--orange);
-	}
-
-	header,
-	main,
-	footer {
-		max-width: 44rem;
-		margin: 0 auto;
-		padding: 0 1.25rem;
+	main:focus {
+		outline: none;
 	}
 
 	header {
-		padding-top: 1.25rem;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding-block: 1.5rem;
 	}
 
 	.brand {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.6rem;
-		color: inherit;
+		gap: 0.75rem;
+		border-radius: var(--radius-s);
+		color: var(--on-surface);
+		font-size: 1.25rem;
+		font-weight: 700;
+		letter-spacing: -0.01em;
 		text-decoration: none;
-		font-weight: 600;
-		font-size: 1.1rem;
 	}
 
-	main {
-		padding-bottom: 3rem;
+	.brand.small {
+		font-size: 1.125rem;
+		gap: 0.625rem;
+	}
+
+	header nav {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+
+	header nav a {
+		padding: 0.5rem 0.875rem;
+		border-radius: var(--radius-full);
+		color: var(--on-surface-variant);
+		font-size: 0.9375rem;
+		font-weight: 600;
+		text-decoration: none;
+		transition: background-color 0.2s ease;
+	}
+
+	header nav a:hover {
+		background: var(--surface-container-high);
+		color: var(--on-surface);
+	}
+
+	header nav a[aria-current='page'] {
+		color: var(--on-surface);
 	}
 
 	footer {
-		border-top: 1px solid var(--line);
-		padding-top: 1.25rem;
-		padding-bottom: 2rem;
-		color: var(--muted);
-		font-size: 0.9rem;
+		margin-top: var(--section);
+		padding-block: 3.5rem 2.5rem;
+		background: var(--surface-container-low);
+		color: var(--on-surface-variant);
+		font-size: 0.9375rem;
+	}
+
+	.columns {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 2rem 3rem;
+	}
+
+	.about p {
+		margin-top: 0.75rem;
 	}
 
 	footer nav {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.5rem;
+		align-items: flex-start;
+		gap: 0.75rem 2rem;
 	}
 
-	footer p {
-		margin: 0.5rem 0 0;
+	footer nav a {
+		color: var(--on-surface);
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	footer nav a:hover {
+		text-decoration: underline;
+	}
+
+	.fine {
+		margin-top: 3rem;
+		padding-top: 1.5rem;
+		border-top: 1px solid var(--outline-variant);
+		font-size: 0.875rem;
+	}
+
+	@media (max-width: 40rem) {
+		header nav .wide {
+			display: none;
+		}
 	}
 </style>

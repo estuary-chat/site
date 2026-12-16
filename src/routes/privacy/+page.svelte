@@ -5,7 +5,7 @@
 
 <article>
 	<h1>Privacy policy</h1>
-	<p class="date">Effective 13 December 2026</p>
+	<p class="date">Effective 17 December 2026</p>
 
 	<p>
 		Estuary is an Android app for Matrix and WhatsApp. In short: <strong>we collect nothing.</strong>
@@ -74,6 +74,15 @@
 	<h2>Children</h2>
 	<p>Estuary is not meant for children under 13.</p>
 
+	<h2>This website</h2>
+	<p>
+		This website has no cookies, analytics or trackers. To show Estuary's latest version, the home
+		page asks GitHub for it when it opens, so GitHub sees your IP address, under
+		<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement"
+			>GitHub's privacy statement</a
+		>. The downloads come from GitHub too.
+	</p>
+
 	<h2>Changes and contact</h2>
 	<p>
 		If this policy changes, the new version will be posted here with a new date. Questions:
@@ -82,30 +91,67 @@
 </article>
 
 <style>
+	/* A comfortable reading measure, with plenty of air around it. */
 	article {
-		padding: 2rem 0 1rem;
+		max-width: calc(42rem + 2 * var(--gutter));
+		margin-inline: auto;
+		padding: clamp(3rem, 9vw, 6.5rem) var(--gutter) 0;
 	}
 
 	h1 {
-		margin: 0;
-		font-size: 2rem;
+		font-size: clamp(2.5rem, 1.6rem + 3.6vw, 3.75rem);
+		line-height: 1.05;
+		letter-spacing: -0.03em;
 	}
 
 	.date {
-		color: var(--muted);
-		margin-top: 0.25rem;
+		display: inline-block;
+		margin-top: 1.25rem;
+		padding: 0.3rem 0.875rem;
+		border-radius: var(--radius-full);
+		background: var(--surface-container-high);
+		color: var(--on-surface-variant);
+		font-size: 0.875rem;
+		font-weight: 700;
+	}
+
+	/* The summary under the date reads as the page's lead. */
+	.date + p {
+		margin: 2.5rem 0 0;
+		padding-bottom: 2.5rem;
+		border-bottom: 1px solid var(--outline-variant);
+		font-size: clamp(1.125rem, 1rem + 0.4vw, 1.3125rem);
+		line-height: 1.6;
 	}
 
 	h2 {
-		font-size: 1.15rem;
-		margin: 1.75rem 0 0.5rem;
+		margin: 3.5rem 0 1rem;
+		font-size: 1.5rem;
+		letter-spacing: -0.015em;
+	}
+
+	p {
+		margin-top: 1rem;
 	}
 
 	ul {
+		margin: 1rem 0 0;
 		padding-left: 1.25rem;
 	}
 
+	li {
+		padding-left: 0.5rem;
+	}
+
+	li::marker {
+		color: var(--primary);
+	}
+
 	li + li {
-		margin-top: 0.5rem;
+		margin-top: 1rem;
+	}
+
+	strong {
+		font-weight: 700;
 	}
 </style>

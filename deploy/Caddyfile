@@ -26,7 +26,9 @@ estuary.devs.surf {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
-		Content-Security-Policy "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		# font-src: Quicksand, served from this site (/_app/immutable/assets/). script-src and
+		# connect-src: /latest-release.js, which asks GitHub's API for the app's latest release.
+		Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src https://api.github.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	}
 	# Hashed file names: they never change.
 	@immutable path /_app/immutable/*

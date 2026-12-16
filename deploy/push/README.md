@@ -27,7 +27,7 @@ stores nothing and logs only warnings (no access lines, no ids, no addresses).
 
 3. Copy `sygnal.yaml` to `/etc/estuary-push/sygnal.yaml` with `FIREBASE_PROJECT_ID` replaced (the
    `project_id` in the app repository's `app/google-services.json`,
-   [estuary-chat/android](https://github.com/estuary-chat/android)), and the service-account key to
+   [estuary-chat/app](https://github.com/estuary-chat/app)), and the service-account key to
    `/etc/estuary-push/service-account.json`. Then:
 
    ```sh
