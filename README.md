@@ -43,8 +43,12 @@ script; SvelteKit itself sends none) asks GitHub's API for the latest release an
 version, the download links, the release notes link and SHA256SUMS up to date. Each link carries
 its file's name pattern from `release.js` (`data-file`) and takes the matching file of the new
 release; one with no match keeps its file, and a release without an APK is ignored, as the build
-does. A platform the built page lacks (macOS before its first DMG) shows only after a build. The
-answer is kept for ten minutes per tab (GitHub allows 60 requests an hour per address). Without
+does. A platform the built page lacks (macOS before its first DMG) shows only after a build. It
+asks on every page load and again when a tab left open is looked at (at most once a minute), and
+keeps nothing itself: it asks with `cache: 'no-cache'`, so the browser checks whether its copy
+changed, and GitHub's "not modified" doesn't count against its 60 requests an hour per address.
+The server likewise has browsers check the pages and the script again on every visit
+(`Cache-Control: no-cache`; the hashed files under `/_app/immutable/` are kept a year). Without
 JavaScript, or while GitHub can't be reached, the page shows the release it was built with. The
 Content-Security-Policy allows the script (`script-src 'self'`) and GitHub's API
 (`connect-src https://api.github.com`).
