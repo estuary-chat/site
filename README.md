@@ -23,27 +23,30 @@ in `src/routes/+page.svelte`).
 Quicksand is the app's own file (`src/lib/fonts/quicksand.ttf`, unmodified, one variable font for
 weights 300–700) under the SIL Open Font License 1.1 (`src/lib/fonts/OFL.txt`). It's served from
 the site itself, which the Content-Security-Policy allows with `font-src 'self'` (in
-`deploy/Caddyfile`). The one request to another site is the home page's look at the latest
-release on GitHub (Downloads, below).
+`deploy/Caddyfile`). The one request to another site is the home page's look at the app's
+releases on GitHub (Downloads, below).
 
 `static/og-image.png` (link previews) and `static/apple-touch-icon.png` are the Play listing's
 feature graphic and icon.
 
 ## Downloads
 
-The download section lists the files of the app's latest GitHub release (not drafts or
+The download section lists the app's files from its last ten GitHub releases (not drafts or
 pre-releases), read from GitHub's API when the site is built (`src/routes/+page.server.js`,
-`src/lib/release.js`). Files are recognised by how the app's release workflow names them;
-one the release lacks is left out, and a platform with none disappears (macOS then
-shows as "coming soon" with Google Play and the Microsoft Store). A failed request or a release
-without an APK fails the build rather than making a page with broken links.
+`src/lib/release.js`). Files are recognised by how the app's release workflow names them, and
+each comes from the newest release that has it: the workflow publishes whatever passed its
+checks, so a build the newest release lacks (it failed, or is still on its way) is offered from
+the release before, with a "Version …" link to that release next to it. The page's version, the
+release notes link and SHA256SUMS are the newest release's. A file no release has is left out,
+and a platform with none disappears (macOS then shows as "coming soon" with Google Play and the
+Microsoft Store). A failed request, or no APK in any of those releases, fails the build rather
+than making a page with broken links.
 
 A new release shows without building again: in the browser, `static/latest-release.js` (the only
-script; SvelteKit itself sends none) asks GitHub's API for the latest release and brings the
-version, the download links, the release notes link and SHA256SUMS up to date. Each link carries
-its file's name pattern from `release.js` (`data-file`) and takes the matching file of the new
-release; one with no match keeps its file, and a release without an APK is ignored, as the build
-does. A platform the built page lacks (macOS before its first DMG) shows only after a build. It
+script; SvelteKit itself sends none) asks GitHub's API for the releases again and brings the
+versions, the download links, the release notes link and SHA256SUMS up to date, choosing files as
+the build does. Each link carries its file's name pattern from `release.js` (`data-file`), as
+does each build's version link (`data-version-of`); one with no match keeps its file. A platform the built page lacks (macOS before its first DMG) shows only after a build. It
 asks on every page load and again when a tab left open is looked at (at most once a minute), and
 keeps nothing itself: it asks with `cache: 'no-cache'`, so the browser checks whether its copy
 changed, and GitHub's "not modified" doesn't count against its 60 requests an hour per address.

@@ -92,7 +92,7 @@
 
 	/** @type {{ data: { release: import('#lib/release.js').Release } }} */
 	let { data } = $props();
-	// The latest release on GitHub, read when the site was built (+page.server.js).
+	// The downloads from the GitHub releases, read when the site was built (+page.server.js).
 	const release = $derived(data.release);
 
 	/** @param {string[]} names "A, B and C" */
@@ -239,7 +239,7 @@
 <section id="download" class="download wrap" aria-labelledby="download-title">
 	<div class="heading">
 		<h2 id="download-title" class="section-title">Download</h2>
-		<p>Estuary <span data-release="version">{release.version}</span>, from its release on GitHub.</p>
+		<p>Estuary <span data-release="version">{release.version}</span>, from GitHub.</p>
 	</div>
 
 	<ul class="platforms">
@@ -273,6 +273,13 @@
 									</li>
 								{/each}
 							</ul>
+							<!-- From an older release when the newest lacks this build (#lib/release.js). -->
+							<a
+								class="from"
+								href={build.url}
+								data-version-of={build.files[0].match}
+								hidden={build.version === release.version}>Version {build.version}</a
+							>
 						</div>
 					{/each}
 				</div>
@@ -614,6 +621,12 @@
 		color: var(--on-surface-variant);
 		font-size: 0.875rem;
 		font-weight: 700;
+	}
+
+	/* No display here: [hidden] must still hide it. */
+	.from {
+		color: var(--on-surface-variant);
+		font-size: 0.875rem;
 	}
 
 	.files {

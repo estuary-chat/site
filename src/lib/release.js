@@ -1,9 +1,11 @@
-// The download section's builds: the files of the app's latest GitHub release
-// (github.com/estuary-chat/app), read from GitHub's API when the site is built
-// (src/routes/+page.server.js). That's the page as it's served, and what shows without
-// JavaScript. In the browser, static/latest-release.js then asks GitHub for the latest release
-// and brings the version and the links up to date, so a new release shows without building the
-// site again; each link carries its file's name pattern (fileKinds) for that.
+// The download section's builds: the app's GitHub releases (github.com/estuary-chat/app), read
+// from GitHub's API when the site is built (src/routes/+page.server.js). Each file comes from the
+// newest release that has it: a release goes out with whatever passed the release workflow's
+// checks, so a build missing from the newest one (it failed, or isn't there yet) is offered from
+// the release before, labelled with its version. That's the page as it's served, and what shows
+// without JavaScript. In the browser, static/latest-release.js then asks GitHub again and brings
+// the versions and the links up to date, so a new release shows without building the site again;
+// each link carries its file's name pattern (fileKinds) for that.
 
 const repo = 'estuary-chat/app';
 
@@ -48,20 +50,29 @@ const fileKinds = [
 /** Not out yet: shown as "coming soon", without links. macOS joins them while a release lacks it. */
 const comingSoon = ['Google Play', 'Microsoft Store'];
 
+/** How many of the newest releases to look through for each file. */
+const RELEASES = 10;
+
 /**
- * @typedef {{ name: string, note: string,
- *   builds: { cpu: string, files: { label: string, url: string, match: string }[] }[] }} Platform
+ * A build: one CPU's files, all from one release ([version], [url] its page; the newest release
+ * that has them).
+ * @typedef {{ cpu: string, version: string, url: string,
+ *   files: { label: string, url: string, match: string }[] }} Build
+ * @typedef {{ name: string, note: string, builds: Build[] }} Platform
  * @typedef {{ version: string, url: string, checksums: string | undefined,
  *   platforms: Platform[], comingSoon: string[] }} Release
+ * @typedef {{ tag_name: string, html_url: string, draft: boolean, prerelease: boolean,
+ *   assets: { name: string, state: string, browser_download_url: string }[] }} GitHubRelease
  */
 
 /** @type {Promise<Release> | undefined} */
 let latest;
 
 /**
- * The latest release (GitHub's latest: not a draft or a pre-release). Read once per build (and
- * per dev server: GitHub allows 60 requests an hour without a token; GITHUB_TOKEN, if set, raises
- * that). A failed request fails the build rather than making a page whose links go nowhere.
+ * The downloads: the newest release ([Release.version] and its links) and, for each file, the
+ * newest release that has it (not drafts or pre-releases). Read once per build (and per dev
+ * server: GitHub allows 60 requests an hour without a token; GITHUB_TOKEN, if set, raises that).
+ * A failed request fails the build rather than making a page whose links go nowhere.
  * @param {typeof fetch} fetch
  * @returns {Promise<Release>}
  */
@@ -82,41 +93,70 @@ async function read(fetch) {
 		'user-agent': 'estuary-site'
 	};
 	if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-	const url = `https://api.github.com/repos/${repo}/releases/latest`;
+	const url = `https://api.github.com/repos/${repo}/releases?per_page=${RELEASES}`;
 	const response = await fetch(url, { headers });
 	if (!response.ok) throw new Error(`${url}: HTTP ${response.status} ${await response.text()}`);
 	return describe(await response.json());
 }
 
 /**
- * @param {{ tag_name: string, html_url: string,
- *   assets: { name: string, state: string, browser_download_url: string }[] }} release
+ * Versions compared number by number ("0.10.0" after "0.9.2").
+ * @param {string} a
+ * @param {string} b
+ */
+function compareVersions(a, b) {
+	const x = a.split('.').map(Number);
+	const y = b.split('.').map(Number);
+	for (let i = 0; i < Math.max(x.length, y.length); i++) {
+		const difference = (x[i] ?? 0) - (y[i] ?? 0);
+		if (difference) return difference;
+	}
+	return 0;
+}
+
+/**
+ * @param {GitHubRelease[]} list
  * @returns {Release}
  */
-function describe(release) {
-	const assets = release.assets.filter((asset) => asset.state === 'uploaded');
+function describe(list) {
+	// Published releases with files, newest first (files still uploading don't count).
+	const releases = list
+		.filter((release) => !release.draft && !release.prerelease)
+		.map((release) => ({
+			version: release.tag_name.replace(/^v/, ''),
+			url: release.html_url,
+			assets: release.assets.filter((asset) => asset.state === 'uploaded')
+		}))
+		.filter((release) => release.assets.length)
+		.sort((a, b) => compareVersions(b.version, a.version));
+	const newest = releases[0];
+	if (!newest) throw new Error(`None of the last ${RELEASES} releases has files`);
 	/** @type {Platform[]} */
 	const platforms = [];
 	for (const info of platformInfo) {
-		/** @type {Platform['builds']} */
+		/** @type {Build[]} */
 		const builds = [];
 		for (const kind of fileKinds.filter((kind) => kind.platform === info.name)) {
-			const asset = assets.find((asset) => kind.name.test(asset.name));
-			if (!asset) continue;
+			// The newest release with this file; a CPU's files come from one release (the one with
+			// its first file), as the workflow publishes them together.
 			let build = builds.find((build) => build.cpu === kind.cpu);
-			if (!build) builds.push((build = { cpu: kind.cpu, files: [] }));
+			const from = build ? releases.filter((release) => release.version === build?.version) : releases;
+			const release = from.find((release) => release.assets.some((asset) => kind.name.test(asset.name)));
+			const asset = release?.assets.find((asset) => kind.name.test(asset.name));
+			if (!release || !asset) continue;
+			if (!build) builds.push((build = { cpu: kind.cpu, version: release.version, url: release.url, files: [] }));
 			build.files.push({ label: kind.label, url: asset.browser_download_url, match: kind.name.source });
 		}
 		if (builds.length) platforms.push({ ...info, builds });
 	}
 	if (!platforms.some((platform) => platform.name === 'Android')) {
-		throw new Error(`The latest release (${release.tag_name}) has no APK: is it complete?`);
+		throw new Error(`None of the last ${RELEASES} releases has an APK`);
 	}
 	const hasMac = platforms.some((platform) => platform.name === 'macOS');
 	return {
-		version: release.tag_name.replace(/^v/, ''),
-		url: release.html_url,
-		checksums: assets.find((asset) => asset.name === 'SHA256SUMS')?.browser_download_url,
+		version: newest.version,
+		url: newest.url,
+		checksums: newest.assets.find((asset) => asset.name === 'SHA256SUMS')?.browser_download_url,
 		platforms,
 		comingSoon: hasMac ? comingSoon : [...comingSoon, 'macOS']
 	};
