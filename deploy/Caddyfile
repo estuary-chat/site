@@ -19,12 +19,6 @@ estuary.devs.surf {
 	handle /_matrix/push/v1/notify {
 		reverse_proxy 127.0.0.1:5000
 	}
-	# The app's version on Google Play, kept up to date by estuary-play-version.timer (play/). It's
-	# outside the site's folder, which each deploy replaces.
-	handle /google-play.json {
-		root * /var/lib/estuary-play
-		file_server
-	}
 	root * /var/www/estuary
 	# /privacy is privacy.html.
 	try_files {path} {path}.html
@@ -33,9 +27,8 @@ estuary.devs.surf {
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 		# font-src: Quicksand, served from this site (/_app/immutable/assets/). script-src and
-		# connect-src: /latest-release.js, which asks GitHub's API for the app's latest release
-		# and this site for the version on Google Play.
-		Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src 'self' https://api.github.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		# connect-src: /latest-release.js, which asks GitHub's API for the app's latest release.
+		Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src https://api.github.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	}
 	# Hashed file names: they never change.
 	@immutable path /_app/immutable/*

@@ -2,9 +2,8 @@
 
 `https://estuary.devs.surf`: what Estuary is (`/`) and its privacy policy (`/privacy`, the one the
 Google Play listing and Settings › About link to). Static: SvelteKit 3 with adapter-static, every
-page prerendered to plain HTML and CSS, no JavaScript in the pages. Caddy serves the files; the only
-server code is a timer that looks up the version on Google Play (Downloads, below), nothing about
-visitors is stored and Caddy keeps no access log.
+page prerendered to plain HTML and CSS, no JavaScript in the pages. Caddy serves the files; there
+is no server code, nothing is stored and Caddy keeps no access log.
 
 The app itself is in [estuary-chat/app](https://github.com/estuary-chat/app).
 
@@ -43,6 +42,9 @@ and a platform with none disappears (macOS then shows as "coming soon" with the
 Microsoft Store). A failed request, or no APK in any of those releases, fails the build rather
 than making a page with broken links.
 
+Google Play is a plain link under Android, without a version: Play can be behind GitHub, and has no
+API to ask which version it has.
+
 A new release shows without building again: in the browser, `static/latest-release.js` (the only
 script; SvelteKit itself sends none) asks GitHub's API for the releases again and brings the
 versions, the download links, the release notes link and SHA256SUMS up to date, choosing files as
@@ -55,14 +57,7 @@ The server likewise has browsers check the pages and the script again on every v
 (`Cache-Control: no-cache`; the hashed files under `/_app/immutable/` are kept a year). Without
 JavaScript, or while GitHub can't be reached, the page shows the release it was built with. The
 Content-Security-Policy allows the script (`script-src 'self'`) and GitHub's API
-(`connect-src 'self' https://api.github.com`; `'self'` is for Google Play's version, next).
-
-Google Play is listed under Android with the version that's on Play, which can be behind GitHub's.
-Play has no API for it, and browsers can't read the listing from another site, so it's read from
-the listing's page: when the site is built (if that fails, the build warns and leaves the version
-out), and every ten minutes on the server (`deploy/play/`), which writes `/google-play.json`. The
-script asks for that file whenever it asks GitHub. If the file is missing, the version from the
-build stays.
+(`connect-src https://api.github.com`).
 
 The build makes one unauthenticated request (set `GITHUB_TOKEN` to raise GitHub's limit, e.g. when
 building in CI). `build/__data.json` is the page's data from that request, which SvelteKit writes
@@ -93,14 +88,6 @@ WARP) runs Caddy from Caddy's apt repository.
    `sudo bash -c 'set -a; . /etc/caddy/zerossl.env; caddy validate --config /etc/caddy/Caddyfile' && sudo systemctl reload caddy`.
    The validation needs the ZeroSSL settings that the service gets from `zerossl.env` (below);
    without them it fails on the `eab` line, though the file is fine.
-
-Google Play's version (once, and again when a file in `deploy/play/` changes): copy
-`play-version.py` to `/opt/estuary-play/` and `estuary-play-version.service` and `.timer` to
-`/etc/systemd/system/`, then
-`sudo systemctl daemon-reload && sudo systemctl enable --now estuary-play-version.timer`.
-`sudo systemctl start estuary-play-version` checks at once; `/google-play.json` should then have
-the listing's version. If Play changes its page, the service fails (`systemctl --failed`) and the
-file keeps the last version.
 
 First setup of HTTPS (done once, 2026-12-03): `deploy/caddy-zerossl.conf` goes to
 `/etc/systemd/system/caddy.service.d/zerossl.conf`, and `/etc/caddy/zerossl.env` (root, mode 600)
