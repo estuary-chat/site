@@ -1,0 +1,25 @@
+# Reads Estuary's version on Google Play for the site (see play-version.py), started by
+# estuary-play-version.timer. Goes to /etc/systemd/system/estuary-play-version.service.
+[Unit]
+Description=Estuary's version on Google Play, for the site
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Caddy's user, so Caddy can read the file; the state directory is all it can write to.
+User=caddy
+Group=caddy
+StateDirectory=estuary-play
+ExecStart=/usr/bin/python3 /opt/estuary-play/play-version.py /var/lib/estuary-play/google-play.json
+TimeoutStartSec=60
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true

@@ -5,7 +5,7 @@
 
 <article>
 	<h1>Privacy policy</h1>
-	<p class="date">Effective 17 December 2026</p>
+	<p class="date">Effective 23 December 2026</p>
 
 	<p>
 		Estuary is an Android app for Matrix and WhatsApp. In short: <strong>we collect nothing.</strong>
@@ -80,7 +80,9 @@
 		page asks GitHub for it when it opens, so GitHub sees your IP address, under
 		<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement"
 			>GitHub's privacy statement</a
-		>. The downloads come from GitHub too.
+		>. The downloads come from GitHub too, or from Google Play if you follow the link there. The
+		version on Google Play is looked up by our server, so opening this website sends nothing to
+		Google.
 	</p>
 
 	<h2>Changes and contact</h2>

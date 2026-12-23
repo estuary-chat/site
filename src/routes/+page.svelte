@@ -239,7 +239,7 @@
 <section id="download" class="download wrap" aria-labelledby="download-title">
 	<div class="heading">
 		<h2 id="download-title" class="section-title">Download</h2>
-		<p>Estuary <span data-release="version">{release.version}</span>, from GitHub.</p>
+		<p>Estuary <span data-release="version">{release.version}</span>, from GitHub. Google Play can be a version behind.</p>
 	</div>
 
 	<ul class="platforms">
@@ -250,6 +250,32 @@
 					<p>{platform.note}</p>
 				</div>
 				<div class="builds">
+					{#if platform.name === 'Android'}
+						<div class="build">
+							<span class="cpu">Store</span>
+							<ul class="files">
+								<li>
+									<a class="file" href={release.play.url}>
+										<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+											<path
+												d="M7 4.5v15l12-7.5z"
+												fill="none"
+												stroke="currentColor"
+												stroke-width="2.2"
+												stroke-linejoin="round"
+											/>
+										</svg>
+										<span class="visually-hidden">{platform.name}:</span>
+										Google Play
+									</a>
+								</li>
+							</ul>
+							<!-- Play's own version, whatever GitHub's is (static/latest-release.js). -->
+							<span class="from" data-play-version hidden={!release.play.version}
+								>Version {release.play.version}</span
+							>
+						</div>
+					{/if}
 					{#each platform.builds as build (build.cpu)}
 						<div class="build">
 							<span class="cpu">{build.cpu}</span>
