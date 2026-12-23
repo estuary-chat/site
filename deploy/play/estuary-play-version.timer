@@ -1,0 +1,10 @@
+# Every ten minutes. Goes to /etc/systemd/system/estuary-play-version.timer.
+[Unit]
+Description=Check Estuary's version on Google Play every ten minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target

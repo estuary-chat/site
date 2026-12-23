@@ -7,9 +7,15 @@
 // the versions and the links up to date, so a new release shows without building the site again;
 // each link carries its file's name pattern (fileKinds) for that.
 
+//
+// Google Play is listed under Android with a version of its own: a release reaches it later than
+// GitHub, so its version is read from the listing itself, never taken from the releases.
+
 const repo = 'estuary-chat/app';
 
 export const source = `https://github.com/${repo}`;
+
+const playListing = 'https://play.google.com/store/apps/details?id=chat.estuary';
 
 /** The platforms in the order they're shown, with their notes. */
 const platformInfo = [
@@ -48,7 +54,7 @@ const fileKinds = [
 ];
 
 /** Not out yet: shown as "coming soon", without links. macOS joins them while a release lacks it. */
-const comingSoon = ['Google Play', 'Microsoft Store'];
+const comingSoon = ['Microsoft Store'];
 
 /** How many of the newest releases to look through for each file. */
 const RELEASES = 10;
@@ -60,7 +66,8 @@ const RELEASES = 10;
  *   files: { label: string, url: string, match: string }[] }} Build
  * @typedef {{ name: string, note: string, builds: Build[] }} Platform
  * @typedef {{ version: string, url: string, checksums: string | undefined,
- *   platforms: Platform[], comingSoon: string[] }} Release
+ *   platforms: Platform[], play: { url: string, version: string | undefined },
+ *   comingSoon: string[] }} Release
  * @typedef {{ tag_name: string, html_url: string, draft: boolean, prerelease: boolean,
  *   assets: { name: string, state: string, browser_download_url: string }[] }} GitHubRelease
  */
@@ -96,7 +103,26 @@ async function read(fetch) {
 	const url = `https://api.github.com/repos/${repo}/releases?per_page=${RELEASES}`;
 	const response = await fetch(url, { headers });
 	if (!response.ok) throw new Error(`${url}: HTTP ${response.status} ${await response.text()}`);
-	return describe(await response.json());
+	return { ...describe(await response.json()), play: { url: playListing, version: await playVersion(fetch) } };
+}
+
+/**
+ * The version on Google Play now, from the listing's page (Play has no API for it). The link works
+ * without it, so when it can't be read the page is built without a version there, with a warning.
+ * On the server, deploy/play/play-version.py reads it the same way.
+ * @param {typeof fetch} fetch
+ * @returns {Promise<string | undefined>}
+ */
+async function playVersion(fetch) {
+	try {
+		const response = await fetch(`${playListing}&hl=en&gl=US`, { cache: 'no-store' });
+		if (!response.ok) throw new Error(`HTTP ${response.status}`);
+		const version = (await response.text()).match(/\[\[\["(\d+(?:\.\d+)+)"\]\]/)?.[1];
+		if (!version) throw new Error('no version in the page');
+		return version;
+	} catch (error) {
+		console.warn(`Google Play's version is left out: ${playListing}: ${error}`);
+	}
 }
 
 /**
@@ -116,7 +142,7 @@ function compareVersions(a, b) {
 
 /**
  * @param {GitHubRelease[]} list
- * @returns {Release}
+ * @returns {Omit<Release, 'play'>}
  */
 function describe(list) {
 	// Published releases with files, newest first (files still uploading don't count).
