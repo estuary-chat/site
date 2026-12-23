@@ -1,5 +1,5 @@
 <script>
-	import { source } from '#lib/release.js';
+	import { playListing, source } from '#lib/release.js';
 	import addAccount from '#lib/screenshots/add-account.jpg';
 	import chats from '#lib/screenshots/chats.jpg';
 	import chat from '#lib/screenshots/chat.jpg';
@@ -255,7 +255,7 @@
 							<span class="cpu">Store</span>
 							<ul class="files">
 								<li>
-									<a class="file" href={release.play.url}>
+									<a class="file" href={playListing}>
 										<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
 											<path
 												d="M7 4.5v15l12-7.5z"
@@ -270,10 +270,6 @@
 									</a>
 								</li>
 							</ul>
-							<!-- Play's own version, whatever GitHub's is (static/latest-release.js). -->
-							<span class="from" data-play-version hidden={!release.play.version}
-								>Version {release.play.version}</span
-							>
 						</div>
 					{/if}
 					{#each platform.builds as build (build.cpu)}

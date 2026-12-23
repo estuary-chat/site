@@ -6,9 +6,6 @@
 // download link carries its file's name pattern (data-file), and so does each build's version
 // label (data-version-of); a link with no match keeps the file it had. A new platform (one the
 // built page lacks) shows once the site is built again.
-//
-// Google Play's version comes from /google-play.json, which the server keeps up to date from the
-// listing (deploy/play/): Play is often a release behind GitHub, and browsers can't ask it.
 (() => {
 	const repo = 'estuary-chat/app';
 	if (!document.querySelector('[data-release="version"]')) return;
@@ -19,25 +16,8 @@
 
 	let checked = 0;
 
-	function check() {
+	async function check() {
 		checked = Date.now();
-		// Each on its own: one that can't be reached doesn't hold up the other.
-		checkReleases().catch(() => {});
-		checkPlay().catch(() => {});
-	}
-
-	async function checkPlay() {
-		const response = await fetch('/google-play.json', { cache: 'no-cache' });
-		if (!response.ok) return;
-		const { version } = await response.json();
-		if (!version) return;
-		for (const label of document.querySelectorAll('[data-play-version]')) {
-			label.textContent = `Version ${version}`;
-			label.hidden = false;
-		}
-	}
-
-	async function checkReleases() {
 		// Asked afresh every time, nothing kept: with no-cache the browser asks whether its copy
 		// changed, and GitHub's "not modified" doesn't count against its 60 requests an hour per
 		// address.
@@ -104,9 +84,9 @@
 		}
 	}
 
-	check();
+	check().catch(() => {});
 	// A tab left open (overnight, say) checks again when it's looked at, at most once a minute.
 	document.addEventListener('visibilitychange', () => {
-		if (document.visibilityState === 'visible' && Date.now() - checked > 60 * 1000) check();
+		if (document.visibilityState === 'visible' && Date.now() - checked > 60 * 1000) check().catch(() => {});
 	});
 })();
