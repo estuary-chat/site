@@ -7,8 +7,9 @@ is no server code, nothing is stored and Caddy keeps no access log.
 
 The app itself is in [estuary-chat/app](https://github.com/estuary-chat/app).
 
-All dependencies are MIT-licensed and pinned exactly in `package.json`: `@sveltejs/kit`,
-`@sveltejs/adapter-static`, `@sveltejs/vite-plugin-svelte`, `svelte` and `vite`.
+The site's dependencies are MIT-licensed: `@sveltejs/kit`, `@sveltejs/adapter-static`,
+`@sveltejs/vite-plugin-svelte`, `svelte` and `vite`. The widgets add `matrix-widget-api` and
+`chess.js` (Room widgets, below). All are pinned exactly in `package.json`.
 
 ## Look
 
@@ -46,7 +47,7 @@ Google Play is a plain link under Android, without a version: Play can be behind
 API to ask which version it has.
 
 A new release shows without building again: in the browser, `static/latest-release.js` (the only
-script; SvelteKit itself sends none) asks GitHub's API for the releases again and brings the
+script of the site's pages; SvelteKit itself sends none) asks GitHub's API for the releases again and brings the
 versions, the download links, the release notes link and SHA256SUMS up to date, choosing files as
 the build does. Each link carries its file's name pattern from `release.js` (`data-file`), as
 does each build's version link (`data-version-of`); one with no match keeps its file. A platform the built page lacks (macOS before its first DMG) shows only after a build. It
@@ -63,11 +64,45 @@ The build makes one unauthenticated request (set `GITHUB_TOKEN` to raise GitHub'
 building in CI). `build/__data.json` is the page's data from that request, which SvelteKit writes
 for any page with a server `load`; nothing reads it.
 
+## Room widgets
+
+`https://estuary.devs.surf/widget/<name>`: small apps for Matrix rooms ("extensions" in Estuary),
+in `widgets/`: `availability` (when can everyone make it), `checklist`, `expenses`, `chess`,
+`connect4` and `ludo` (2 to 6 players). They work in any client with the widget API
+(`matrix-widget-api`) and MSC3869 relations: Estuary, Element Web and Desktop.
+
+**Adding one:** opened in a browser, its page gives the address to add to a room. The part after
+`#` has placeholders the client fills in (who the user is, the theme, the colours); without it the
+widget doesn't know who's using it, and says so. Someone who may change the room's state opens it
+once, and it's set up for everyone.
+
+**Data** is kept in the room and nowhere else, and is encrypted where the room is
+(`widgets/src/lib/store.svelte.js` has the details). A small state event names a root message, and
+every change is a message related to that root, so a widget asks the server for its own events and
+never depends on how much of the timeline sliding sync brought. After 150 changes, or when someone
+has joined, a moderator's widget writes a snapshot and starts a new root. All events have the type
+`chat.estuary.widget.<name>`.
+
+**Trust:** anyone in a room can send events by hand, so each widget's `model.js` checks every
+change and ignores what isn't allowed, the same way on everyone's device. Snapshots count only when
+the state event names them, which needs the power to change the room's state. Known limits: someone
+can delete (redact) their own past moves, and homeserver admins could influence Ludo's die, which
+comes from the event ID of the roll.
+
+**Colours:** the site's, in light or dark as the client says. The widget API has no colours, so a
+client can fill in `$chat.estuary.client_colors` with its Material 3 scheme (the format is in
+`widgets/src/lib/theme.js`).
+
+They're Svelte, built by `vite.widgets.config.js` into `build/widget/`. `npm test` tests the models.
+`chess.js` is BSD-2-Clause; `matrix-widget-api` and the Material Symbols in
+`widgets/src/lib/icons.js` are Apache-2.0.
+
 ## Build
 
 ```sh
 npm ci
-npm run build      # → build/
+npm run build      # → build/ (the site, then the widgets)
+npm test           # the widgets' models
 npm run dev        # local preview while editing
 ```
 

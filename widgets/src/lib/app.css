@@ -1,0 +1,518 @@
+/*
+ * The widgets' look: the site's and the app's (src/lib/app.css). Material 3 colours generated from
+ * the brand orange #F26B1D (SchemeFidelity, standard contrast), Quicksand, rounder corners. The app
+ * can put its own colours over these (theme.js).
+ */
+@font-face {
+	font-family: 'Quicksand';
+	src: url('../../../src/lib/fonts/quicksand.ttf') format('truetype');
+	font-weight: 300 700;
+	font-display: swap;
+}
+
+[data-theme] {
+	--radius-s: 12px;
+	--radius-m: 16px;
+	--radius-l: 24px;
+	--radius-xl: 28px;
+	--spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+[data-theme='light'] {
+	color-scheme: light;
+	--primary: #a14000;
+	--on-primary: #ffffff;
+	--primary-container: #f26b1d;
+	--on-primary-container: #511c00;
+	--secondary: #8f4c2b;
+	--on-secondary: #ffffff;
+	--secondary-container: #fea67e;
+	--on-secondary-container: #783a1a;
+	--tertiary: #006398;
+	--on-tertiary: #ffffff;
+	--tertiary-container: #009be9;
+	--on-tertiary-container: #002f4b;
+	--error: #ba1a1a;
+	--on-error: #ffffff;
+	--error-container: #ffdad6;
+	--on-error-container: #93000a;
+	--surface: #fff8f6;
+	--on-surface: #251913;
+	--on-surface-variant: #594237;
+	--outline: #8c7166;
+	--outline-variant: #e0c0b2;
+	--surface-container-lowest: #ffffff;
+	--surface-container-low: #fff1ec;
+	--surface-container: #ffeae1;
+	--surface-container-high: #fce3d9;
+	--surface-container-highest: #f6ded4;
+	--inverse-surface: #3c2d27;
+	--inverse-on-surface: #ffede6;
+	--inverse-primary: #ffb694;
+}
+
+[data-theme='dark'] {
+	color-scheme: dark;
+	--primary: #ffb694;
+	--on-primary: #571f00;
+	--primary-container: #f26b1d;
+	--on-primary-container: #511c00;
+	--secondary: #ffb694;
+	--on-secondary: #552002;
+	--secondary-container: #723516;
+	--on-secondary-container: #f6a078;
+	--tertiary: #93ccff;
+	--on-tertiary: #003351;
+	--tertiary-container: #009be9;
+	--on-tertiary-container: #002f4b;
+	--error: #ffb4ab;
+	--on-error: #690005;
+	--error-container: #93000a;
+	--on-error-container: #ffdad6;
+	--surface: #1c110b;
+	--on-surface: #f6ded4;
+	--on-surface-variant: #e0c0b2;
+	--outline: #a88b7e;
+	--outline-variant: #594237;
+	--surface-container-lowest: #170c07;
+	--surface-container-low: #251913;
+	--surface-container: #2a1d17;
+	--surface-container-high: #352721;
+	--surface-container-highest: #40322b;
+	--inverse-surface: #f6ded4;
+	--inverse-on-surface: #3c2d27;
+	--inverse-primary: #a14000;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+}
+
+#app {
+	min-height: 100dvh;
+	display: grid;
+}
+
+.widget {
+	position: relative;
+	container-type: inline-size;
+	min-width: 0;
+	min-height: 100%;
+	padding: 1rem;
+	background: var(--surface);
+	color: var(--on-surface);
+	font:
+		500 1rem/1.45 'Quicksand',
+		ui-rounded,
+		system-ui,
+		sans-serif;
+	-webkit-font-smoothing: antialiased;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.widget :is(h1, h2, h3, p) {
+	margin: 0;
+	text-wrap: pretty;
+}
+
+.widget :is(h1, h2, h3) {
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+.widget h1 {
+	font-size: 1.5rem;
+}
+
+.widget h2 {
+	font-size: 1.125rem;
+}
+
+.widget :is(button, input, select, textarea) {
+	font: inherit;
+	color: inherit;
+}
+
+.widget button {
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+
+.widget button:disabled {
+	cursor: default;
+}
+
+.widget svg {
+	flex: none;
+}
+
+.widget :focus-visible {
+	outline: 3px solid var(--primary);
+	outline-offset: 2px;
+}
+
+.widget .small {
+	font-size: 0.875rem;
+	color: var(--on-surface-variant);
+}
+
+/* The page inside: centred, not too wide. */
+.page {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	width: 100%;
+	max-width: 44rem;
+	margin-inline: auto;
+}
+
+.top {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-height: 3rem;
+}
+
+.top h1 {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.widget .btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	min-height: 2.75rem;
+	padding: 0 1.25rem;
+	border-radius: 999px;
+	font-weight: 700;
+	transition:
+		background-color 0.2s,
+		border-radius 0.2s,
+		opacity 0.2s;
+	--fill: transparent;
+	--ink: var(--primary);
+	background: var(--fill);
+	color: var(--ink);
+}
+
+.widget .btn.filled {
+	--fill: var(--primary);
+	--ink: var(--on-primary);
+}
+
+.widget .btn.danger {
+	--fill: var(--error);
+	--ink: var(--on-error);
+}
+
+.widget .btn.tonal {
+	--fill: var(--secondary-container);
+	--ink: var(--on-secondary-container);
+}
+
+.widget .btn.quiet {
+	--fill: var(--surface-container-highest);
+	--ink: var(--on-surface);
+}
+
+.widget .btn.text {
+	padding: 0 0.75rem;
+}
+
+.widget .btn:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--fill), var(--ink) 8%);
+}
+
+.widget .btn:active:not(:disabled) {
+	background: color-mix(in srgb, var(--fill), var(--ink) 14%);
+	border-radius: var(--radius-s);
+}
+
+.widget .btn:disabled {
+	background: color-mix(in srgb, transparent, var(--on-surface) 10%);
+	color: color-mix(in srgb, transparent, var(--on-surface) 45%);
+}
+
+.widget .icon {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 2.75rem;
+	height: 2.75rem;
+	padding: 0;
+	border-radius: 50%;
+	color: var(--on-surface-variant);
+}
+
+.widget .icon:hover {
+	background: color-mix(in srgb, transparent, currentColor 10%);
+}
+
+.card {
+	border-radius: var(--radius-l);
+	background: var(--surface-container-low);
+	padding: 1rem;
+}
+
+.widget .field {
+	width: 100%;
+	min-height: 3rem;
+	padding: 0.625rem 1rem;
+	border: 1px solid var(--outline);
+	border-radius: var(--radius-m);
+	background: transparent;
+}
+
+.widget .field:focus {
+	outline: 2px solid var(--primary);
+	outline-offset: -2px;
+	border-color: transparent;
+}
+
+.widget select.field {
+	background: var(--surface-container-high);
+}
+
+.widget label.stack {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	min-width: 0;
+	font-size: 0.875rem;
+	font-weight: 700;
+}
+
+.widget label.stack .field {
+	font-size: 1rem;
+	font-weight: 500;
+}
+
+.row {
+	display: flex;
+	gap: 0.75rem;
+}
+
+.row > * {
+	flex: 1;
+}
+
+/* A segmented button: radio-like choices side by side. */
+.seg {
+	display: flex;
+	gap: 2px;
+}
+
+.widget .seg button {
+	flex: 1;
+	min-height: 2.75rem;
+	padding: 0 1rem;
+	border-radius: 8px;
+	background: var(--surface-container-highest);
+	color: var(--on-surface-variant);
+	font-weight: 700;
+	transition:
+		border-radius 0.25s var(--spring),
+		background-color 0.2s;
+}
+
+.widget .seg button:first-child {
+	border-start-start-radius: 999px;
+	border-end-start-radius: 999px;
+}
+
+.widget .seg button:last-child {
+	border-start-end-radius: 999px;
+	border-end-end-radius: 999px;
+}
+
+.widget .seg button[aria-pressed='true'] {
+	border-radius: 999px;
+	background: var(--primary);
+	color: var(--on-primary);
+}
+
+/* A choice among many, on or off. */
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.widget .chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	min-height: 2.25rem;
+	padding: 0 0.875rem;
+	border: 1px solid var(--outline-variant);
+	border-radius: var(--radius-s);
+	font-size: 0.875rem;
+	font-weight: 700;
+	color: var(--on-surface-variant);
+}
+
+.widget .chip[aria-pressed='true'] {
+	border-color: transparent;
+	background: var(--secondary-container);
+	color: var(--on-secondary-container);
+}
+
+/* Rows that read as one group, as in the app's settings. */
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.list > * {
+	border-radius: 6px;
+	background: var(--surface-container-low);
+}
+
+.list > :first-child {
+	border-start-start-radius: var(--radius-l);
+	border-start-end-radius: var(--radius-l);
+}
+
+.list > :last-child {
+	border-end-start-radius: var(--radius-l);
+	border-end-end-radius: var(--radius-l);
+}
+
+.item {
+	display: flex;
+	align-items: center;
+	gap: 0.875rem;
+	width: 100%;
+	min-height: 4rem;
+	padding: 0.625rem 1rem;
+	text-align: start;
+}
+
+.item .grow {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.widget button.item:hover {
+	background: color-mix(in srgb, transparent, var(--on-surface) 6%);
+	border-radius: inherit;
+}
+
+.item b {
+	font-weight: 700;
+}
+
+.note {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.75rem;
+	max-width: 26rem;
+	min-height: 18rem;
+	margin-inline: auto;
+	padding-block: 2rem;
+	text-align: center;
+}
+
+.widget .note p:not(.small) {
+	color: var(--on-surface-variant);
+}
+
+.badge {
+	display: grid;
+	place-items: center;
+	width: 4.5rem;
+	height: 4.5rem;
+	margin-bottom: 0.25rem;
+	border-radius: 1.75rem;
+	background: var(--secondary-container);
+	color: var(--on-secondary-container);
+}
+
+.widget .banner {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	max-width: 44rem;
+	margin: 0 auto 1rem;
+	padding: 0.75rem 1rem;
+	border-radius: var(--radius-m);
+	background: var(--surface-container-high);
+	font-size: 0.9375rem;
+}
+
+.snackbar {
+	position: fixed;
+	z-index: 5;
+	inset-inline: 1rem;
+	bottom: 1rem;
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	max-width: 30rem;
+	margin-inline: auto;
+	padding: 0.375rem 0.375rem 0.375rem 1.25rem;
+	border-radius: var(--radius-m);
+	background: var(--inverse-surface);
+	color: var(--inverse-on-surface);
+}
+
+.snackbar span {
+	flex: 1;
+}
+
+.widget .snackbar button {
+	min-height: 2.75rem;
+	padding: 0 0.75rem;
+	color: var(--inverse-primary);
+	font-weight: 700;
+}
+
+.spinner {
+	width: 3rem;
+	height: 3rem;
+	border: 5px solid var(--surface-container-highest);
+	border-top-color: var(--primary);
+	border-radius: 50%;
+	animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(1turn);
+	}
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		transition: none !important;
+	}
+}

@@ -1,0 +1,264 @@
+<script>
+	/* The games' table of matches, and around each one: who plays, whose turn, resigning. */
+	import Avatar from './Avatar.svelte';
+	import Dialog from './Dialog.svelte';
+	import Icon from './Icon.svelte';
+	import { newId } from './store.svelte.js';
+
+	let { store, room, me, title, icon, model, rules, lateLabel, options, board, order = (match) => match.pl, badge } = $props();
+	const { game, isLate } = $derived(model);
+
+	const games = $derived(store.view.games);
+	const mine = (match) => match.pl.includes(me);
+	const turnOf = (match) => (match.st === 'on' ? game.turn(match) : null);
+
+	// svelte-ignore state_referenced_locally
+	const playing = store.view.games.filter((match) => match.st === 'on' && mine(match));
+	let openId = $state(playing.find((match) => turnOf(match) === me)?.id ?? (playing.length === 1 ? playing[0].id : null));
+	const match = $derived(games.find((other) => other.id === openId));
+
+	let creating = $state(false);
+	let quitting = $state(false);
+	let showingRules = $state(false);
+	let chosen = $state({});
+
+	let now = $state(Date.now());
+	$effect(() => {
+		const timer = setInterval(() => (now = Date.now()), 60_000);
+		return () => clearInterval(timer);
+	});
+
+	const send = (t, more) => store.dispatch({ t, id: match.id, ...more });
+	const act = (move) => send('act', { n: match.n, ...move });
+
+	function create() {
+		const id = newId();
+		store.dispatch({ t: 'new', id, o: $state.snapshot(chosen) });
+		openId = id;
+	}
+	function startNew() {
+		if (options) creating = true;
+		else create();
+	}
+
+	const names = (users) => users.map((user) => (user === me ? 'You' : room.name(user))).join(', ');
+	const mayJoin = (item) => item.st === 'open' && !mine(item) && item.pl.length < game.max && !store.readOnly;
+
+	const sections = $derived(
+		[
+			['Your games', games.filter((item) => item.st !== 'done' && mine(item))],
+			['Open to join', games.filter((item) => item.st === 'open' && !mine(item))],
+			['Others playing', games.filter((item) => item.st === 'on' && !mine(item))],
+			['Finished', games.filter((item) => item.st === 'done')]
+		].filter(([, items]) => items.length)
+	);
+
+	function summary(item) {
+		if (item.st === 'open') return item.pl.length < game.min ? 'Waiting for players' : `${item.pl.length} of ${game.max} players`;
+		if (item.st === 'on') return turnOf(item) === me ? 'Your turn' : `${room.name(turnOf(item))}'s turn`;
+		return result(item);
+	}
+	function result(item) {
+		const { win } = item.res;
+		return win ? (win === me ? 'You won' : `${room.name(win)} won`) : 'Draw';
+	}
+	const reasons = {
+		mate: 'by checkmate',
+		quit: 'by resignation',
+		late: 'as the other player was away',
+		agreed: 'by agreement',
+		stalemate: 'by stalemate',
+		material: 'with too few pieces to win',
+		repetition: 'as the position came up three times',
+		fifty: 'after fifty moves without progress',
+		full: 'as the board is full'
+	};
+</script>
+
+<div class="page">
+	{#if !match}
+		<header class="top">
+			<h1>{title}</h1>
+			<button class="icon" aria-label="How to play" onclick={() => (showingRules = true)}><Icon name="info" size={24} /></button>
+			{#if games.length}
+				<button class="btn filled" disabled={store.readOnly} onclick={startNew}><Icon name="add" /> New game</button>
+			{/if}
+		</header>
+		{#each sections as [name, items] (name)}
+			<section>
+				<h2>{name}</h2>
+				<ul class="list">
+					{#each items as item (item.id)}
+						<li class="entry">
+							<button class="item" onclick={() => (openId = item.id)}>
+								<span class="faces">{#each item.pl.slice(0, 3) as user (user)}<Avatar {room} {user} size={36} />{/each}</span>
+								<span class="grow"><b>{names(item.pl)}</b><br /><span class="small" class:turn={turnOf(item) === me}>{summary(item)}</span></span>
+							</button>
+							{#if mayJoin(item)}
+								<button class="btn tonal" onclick={() => { openId = item.id; store.dispatch({ t: 'join', id: item.id }); }}>Join</button>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{:else}
+			<div class="note">
+				<div class="badge"><Icon name={icon} size={36} /></div>
+				<h2>No games yet</h2>
+				<p>Start one, and anyone in the room can join.</p>
+				<button class="btn filled" disabled={store.readOnly} onclick={startNew}><Icon name="add" /> New game</button>
+			</div>
+		{/each}
+	{:else}
+		{@const turn = turnOf(match)}
+		<header class="top">
+			<button class="icon" aria-label="All games" onclick={() => (openId = null)}><Icon name="arrow_back" size={24} /></button>
+			<h1 aria-live="polite">
+				{#if match.st === 'open'}{title}{:else if match.st === 'on'}{turn === me ? 'Your turn' : `${room.name(turn)}'s turn`}{:else}{result(match)}{/if}
+			</h1>
+			{#if match.st === 'on' && mine(match) && !store.readOnly}
+				<button class="icon" aria-label="Leave the game" title="Leave the game" onclick={() => (quitting = true)}><Icon name="flag" size={24} /></button>
+			{/if}
+		</header>
+
+		{#if match.st === 'open'}
+			<div class="card waiting">
+				<h2>{match.pl.length < game.min ? 'Waiting for someone to join' : 'Ready when you are'}</h2>
+				<div class="chips">
+					{#each match.pl as user (user)}
+						<span class="chip person"><Avatar {room} {user} size={24} /> {user === me ? 'You' : room.name(user)}</span>
+					{/each}
+				</div>
+				<div class="chips">
+					{#if match.by === me}
+						{#if game.max > game.min}
+							<button class="btn filled" disabled={match.pl.length < game.min} onclick={() => send('start')}><Icon name="play_arrow" /> Start</button>
+						{/if}
+						<button class="btn text" onclick={() => send('del')}>Cancel game</button>
+					{:else if mine(match)}
+						<button class="btn text" onclick={() => send('leave')}>Leave</button>
+					{:else if mayJoin(match)}
+						<button class="btn filled" onclick={() => send('join')}>Join</button>
+					{/if}
+				</div>
+			</div>
+		{:else}
+			{#if match.st === 'done'}
+				<div class="card over">
+					<Icon name={match.res.win ? 'trophy' : 'handshake'} size={32} />
+					<p class="grow">
+						<b>{result(match)}</b>
+						{reasons[match.res.why] ?? ''}
+					</p>
+					<button class="btn filled" disabled={store.readOnly} onclick={startNew}>New game</button>
+				</div>
+			{/if}
+			<ul class="players">
+				{#each order(match) as user (user)}
+					<li class:turn={turn === user}>
+						{#if badge}{@render badge(match, user)}{/if}
+						<span class="grow">{user === me ? 'You' : room.name(user)}</span>
+					</li>
+				{/each}
+			</ul>
+			{@render board(match, { act, mine: mine(match) && !store.readOnly, turn: turn === me && !store.readOnly })}
+			{#if mine(match) && turn !== me && isLate(match, now)}
+				<button class="btn tonal" onclick={() => send('late', { n: match.n })}><Icon name="skip_next" /> {lateLabel}</button>
+			{/if}
+		{/if}
+	{/if}
+</div>
+
+{#if creating}
+	<Dialog title="New game" action="Create" onsubmit={create} onclose={() => (creating = false)}>
+		{@render options(chosen)}
+	</Dialog>
+{/if}
+{#if quitting && match}
+	<Dialog title="Leave the game?" action="Leave" danger onsubmit={() => send('quit')} onclose={() => (quitting = false)}>
+		<p>{match.pl.length > 2 ? 'The others play on without you.' : 'The other player wins.'}</p>
+	</Dialog>
+{/if}
+{#if showingRules}
+	<Dialog title="How to play" onclose={() => (showingRules = false)}>{@render rules()}</Dialog>
+{/if}
+
+<style>
+	section {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+	h2 {
+		color: var(--on-surface-variant);
+		font-size: 0.9375rem;
+	}
+	.note h2,
+	.card h2 {
+		color: var(--on-surface);
+		font-size: 1.125rem;
+	}
+	.entry {
+		display: flex;
+		align-items: center;
+	}
+	.entry .btn {
+		margin-inline-end: 1rem;
+	}
+	.faces {
+		display: flex;
+	}
+	.faces > :global(* + *) {
+		margin-inline-start: -0.75rem;
+		box-shadow: 0 0 0 2px var(--surface-container-low);
+	}
+	.small.turn {
+		color: var(--primary);
+		font-weight: 700;
+	}
+	.waiting {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		padding: 1.5rem;
+	}
+	.person {
+		padding-inline-start: 0.375rem;
+	}
+	.over {
+		display: flex;
+		align-items: center;
+		gap: 0.875rem;
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
+	}
+	.grow {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.players {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+		gap: 0.5rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.players li {
+		display: flex;
+		align-items: center;
+		gap: 0.625rem;
+		padding: 0.5rem 0.875rem 0.5rem 0.5rem;
+		border-radius: 999px;
+		background: var(--surface-container-low);
+		font-weight: 600;
+		font-size: 0.9375rem;
+		line-height: 1.2;
+		transition: background-color 0.3s;
+	}
+	.players li.turn {
+		background: var(--surface-container-highest);
+		box-shadow: inset 0 0 0 2px var(--primary);
+	}
+</style>
