@@ -68,7 +68,7 @@ for any page with a server `load`; nothing reads it.
 
 ## Room widgets
 
-`https://estuary.devs.surf/widgets/<name>`: small apps for Matrix rooms ("extensions" in Estuary),
+`https://estuary.devs.surf/widgets/<name>`: small apps for Matrix rooms,
 in `widgets/`: `availability` (when can everyone make it), `checklist`, `signup` (who brings what, who
 takes which time), `qna` (questions and answers), `expenses`, `playlist` (songs on YouTube),
 `countdown`, `random` (picks people, from a list or a number), and the games `chess`, `connect4`,
@@ -78,6 +78,11 @@ Element Web and Desktop.
 
 **Library:** `/widgets` (`src/routes/widgets`) shows them all, from `widgets/catalog.ts`, each with a
 button that copies its address (`static/copy-address.js`) and one to try it.
+
+**The app's list:** from 0.10.0, Estuary's Add widget shows the same library. It reads `/widgets.json`
+(`src/routes/widgets.json`, also made from the catalog) each time it opens, so a new widget appears there
+without an app update. Installed apps depend on its fields: add new ones freely, but don't rename or
+remove any.
 
 **Trying one:** `/widgets/<name>?try` runs the widget in the browser, in a pretend room with a few
 people who aren't real (`widgets/src/lib/demo.ts`, and what's in the room in the widget's `demo.ts`).

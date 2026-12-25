@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createServer } from 'vite';
-import { GROUPS } from '../catalog.ts';
+import { GROUPS, addressFor } from '../catalog.ts';
+import icons from '../src/lib/icons.ts';
 
 test('npm run dev: every address the library gives out answers', async () => {
 	// Its own, so that a server you have running keeps what it has in node_modules/.vite.
@@ -26,6 +27,16 @@ test('npm run dev: every address the library gives out answers', async () => {
 				assert.match((await fetch(at + script)).headers.get('content-type') ?? '', /javascript/, script);
 			}
 		}
+		// What installed apps read: these names and values have to stay.
+		const list = await fetch(`${at}/widgets.json`);
+		assert.match(list.headers.get('content-type') ?? '', /^application\/json/);
+		const site = 'https://estuary.devs.surf';
+		assert.deepEqual(await list.json(), {
+			groups: GROUPS.map(({ title, widgets }) => ({
+				title,
+				widgets: widgets.map(({ name, title, about, players, icon }) => ({ name, title, about, ...(players && { players }), icon: icons[icon], address: addressFor(name, site), page: `${site}/widgets/${name}?try` }))
+			}))
+		});
 		assert.equal((await fetch(`${at}/widgets/nothing`)).status, 404);
 		const old = await fetch(`${at}/widget`, { redirect: 'manual' });
 		assert.deepEqual([old.status, old.headers.get('location')], [308, '/widgets']);

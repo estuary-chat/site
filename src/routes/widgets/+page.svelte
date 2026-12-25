@@ -70,7 +70,7 @@
 		<dl>
 			<div>
 				<dt>In Estuary</dt>
-				<dd>Copy the widget's address. Open the room's info, then Extensions, and add it there.</dd>
+				<dd>Copy the widget's address. Open the room's info, then Widgets, and add it there.</dd>
 			</div>
 			<div>
 				<dt>In Element Web and Desktop</dt>

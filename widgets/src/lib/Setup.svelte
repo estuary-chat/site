@@ -31,7 +31,7 @@
 		</div>
 		<dl>
 			<dt>Estuary</dt>
-			<dd>Open the room's info, then Extensions, and paste the address.</dd>
+			<dd>Open the room's info, then Widgets, and paste the address.</dd>
 			<dt>Element Web and Desktop</dt>
 			<dd>Send <code>/addwidget</code> followed by the address.</dd>
 		</dl>
