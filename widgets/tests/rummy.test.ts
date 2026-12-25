@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JOKER, RANKS } from '../src/lib/cards.ts';
+import { chance, draw } from '../src/lib/chance.ts';
 import { isRaw, must } from '../src/lib/check.ts';
-import { newSecret } from '../src/lib/deck.ts';
+import { hash } from '../src/lib/deck.ts';
 import { arrange, isWild, meldOf, pointsOf, type Meld } from '../src/rummy/melds.ts';
 import * as rummy from '../src/rummy/model.ts';
 
@@ -34,23 +35,60 @@ test('rummy: arranging hands, and what they cost', () => {
 	assert.equal(arrange(cards('2h 3h 4h 5h 6h 7h 8h 9h Th Jh Qh Kh Ah'), null).done, true, 'thirteen in a row');
 });
 
+/** Whole numbers below `sides` that look random but are the same every time, so a failure can be repeated. */
+function dice(seed: string) {
+	let count = 0;
+	return (sides: number) => chance(`${seed} ${count++}`, sides);
+}
+
+test('rummy: a hand made of groups is always seen as a winning one, spare jokers too', () => {
+	const roll = dice('winning');
+	let jokers = 0;
+	for (let round = 0; round < 400; round++) {
+		const wild = roll(4) ? roll(13) : null;
+		const groups: number[][] = [];
+		const run = (size: number, pure: boolean) => {
+			const [suit, start] = [roll(4), roll(14 - size) - 1];
+			return Array.from({ length: size }, (_, i) => (!pure && roll(3) === 0 ? JOKER : ((start + i + 13) % 13) + 13 * suit));
+		};
+		const set = (size: number) => {
+			const [rank, first] = [roll(13), roll(4)];
+			return Array.from({ length: size }, (_, i) => (roll(3) === 0 ? JOKER : rank + 13 * ((first + i) % 4)));
+		};
+		// 13 cards, in one of the ways they can be shared out.
+		const [a, b, ...rest] = [[3, 3, 3, 4], [4, 3, 3, 3], [5, 4, 4], [3, 5, 5], [4, 5, 4], [3, 4, 3, 3]][roll(6)];
+		groups.push(run(a, true), run(b, false), ...rest.map((size) => (roll(2) && size < 5 ? set(size) : run(size, false))));
+		const hand = groups.flat();
+		jokers += Number(hand.filter((each) => isWild(each, wild)).length > 3);
+		const { done, points, loose } = arrange(hand, wild);
+		assert.ok(done && points === 0 && !loose.length, `${groups.map((group) => group.join(' ')).join(' | ')}, wild ${wild}`);
+		// And with a card more, whichever it is.
+		assert.ok(arrange([...hand, roll(53)], wild, true).done);
+	}
+	assert.ok(jokers > 50, 'many of them with jokers to spare');
+	const four = cards('5h 6h 7h 9s ** Js 2c 2d 2h Kc Kd Kh **');
+	assert.deepEqual([arrange(four, null).done, arrange(four, null).loose], [true, []], 'the joker nobody needs');
+});
+
 test('rummy: an arrangement uses every card once, and is never worse than another', () => {
+	const roll = dice('any');
 	for (let round = 0; round < 60; round++) {
 		const size = round % 2 ? 14 : 13;
-		const wild = round % 3 ? Math.floor(Math.random() * 13) : null;
+		const wild = round % 3 ? roll(13) : null;
 		// Out of few ranks, so there's much to find.
-		const hand = Array.from({ length: size }, () => (Math.random() < 0.06 ? JOKER : Math.floor(Math.random() * 6) + 3 + 13 * Math.floor(Math.random() * 4)));
+		const hand = Array.from({ length: size }, () => (roll(16) === 0 ? JOKER : roll(6) + 3 + 13 * roll(4)));
 		const { melds, loose, spare, points, done } = arrange(hand, wild, size === 14);
 		assert.deepEqual([...melds.flatMap((meld) => meld.cards), ...loose, ...(spare === null ? [] : [spare])].sort((a, b) => a - b), hand.toSorted((a, b) => a - b));
 		assert.equal(spare === null, size === 13);
 		for (const meld of melds) assert.equal(meldOf(meld.cards, wild)?.kind, meld.kind);
 		const enough = melds.some((meld) => meld.kind === 'pure') && melds.filter((meld) => meld.kind !== 'set').length > 1;
 		assert.equal(done, enough && !loose.length);
+		assert.equal(done, enough && points === 0, 'jokers cost nothing, and always fit somewhere');
 		if (enough) assert.equal(points, Math.min(80, loose.reduce((all, each) => all + pointsOf(each, wild), 0)));
 		// Taking groups greedily, in a few orders, never does better.
 		if (size === 14) continue;
 		for (let attempt = 0; attempt < 20; attempt++) {
-			const left = hand.toSorted(() => Math.random() - 0.5);
+			const left: number[] = draw(`${round} ${attempt}`, size, size).map((i) => hand[i]);
 			const taken: Meld[] = [];
 			for (let i = 0; i < left.length; i++) for (let j = i + 1; j < left.length; j++) for (let k = j + 1; k < left.length; k++) {
 				const meld = meldOf([left[i], left[j], left[k]], wild);
@@ -67,7 +105,8 @@ test('rummy: an arrangement uses every card once, and is never worse than anothe
 
 function table(players: number, o: Partial<rummy.Options> = {}) {
 	const people = Array.from({ length: players }, (_, i) => `@p${i}:x`);
-	const secrets = people.map(() => newSecret());
+	// The same games every time.
+	const secrets = people.map((user) => hash('test', user, String(o.goal)));
 	const state = rummy.initial();
 	const id = '00000000000000aa';
 	let count = 0;
@@ -107,9 +146,10 @@ function turn(game: ReturnType<typeof table>) {
 for (const [players, goal] of [[2, 'one'], [3, 'three'], [4, '101'], [6, 'one']] as const)
 	test(`rummy: whole games of ${players} (${goal}) end, and the points add up`, () => {
 		const game = table(players, { goal });
+		const { people } = game;
 		const scores = Array<number>(players).fill(0);
 		for (let steps = 0; game.match().st === 'on'; steps++) {
-			assert.ok(steps < 4000);
+			assert.ok(steps < 1000, `it ends; hands: ${people.map((_, seat) => game.hand(seat).join(' ')).join(' | ')}, wild ${game.match().d.wild}`);
 			const { d } = game.match();
 			if (d.st === 'over') game.also(d.seats.findIndex((seat) => !seat.out), { go: d.deal });
 			else if (d.st === 'show') game.settle();

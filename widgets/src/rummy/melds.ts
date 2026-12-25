@@ -73,14 +73,16 @@ export function arrange(hand: number[], wild: number | null, spare = false): Arr
 	};
 	choose(0, []);
 
+	/** Points first; then, as jokers are worth none, how many cards are in no group. */
+	const LOOSE = 16;
 	interface Way {
-		points: number;
+		cost: number;
 		/** The first card's part in it, and what's left after. */
 		meld: Meld | null;
 		spare: boolean;
 		next: number;
 	}
-	/** The fewest points for the cards in `mask`. `strict`: only with the runs it takes. */
+	/** The least the cards in `mask` can cost. `strict`: only with the runs it takes. */
 	const solve = (strict: boolean) => {
 		const known = new Map<number, Way>();
 		const key = (mask: number, pure: boolean, runs: number, free: boolean) => ((mask * 3 + runs) * 2 + Number(pure)) * 2 + Number(free);
@@ -88,12 +90,12 @@ export function arrange(hand: number[], wild: number | null, spare = false): Arr
 			if (mask === 0) return free || (strict && !(pure && runs > 1)) ? Infinity : 0;
 			const at = key(mask, pure, runs, free);
 			const found = known.get(at);
-			if (found) return found.points;
+			if (found) return found.cost;
 			const first = 31 - Math.clz32(mask & -mask);
 			const rest = mask & (mask - 1);
-			let way: Way = { points: pointsOf(cards[first], wild) + go(rest, pure, runs, free), meld: null, spare: false, next: key(rest, pure, runs, free) };
-			const consider = (points: number, meld: Meld | null, next: number) => {
-				if (points < way.points) way = { points, meld, spare: !meld, next };
+			let way: Way = { cost: LOOSE * pointsOf(cards[first], wild) + 1 + go(rest, pure, runs, free), meld: null, spare: false, next: key(rest, pure, runs, free) };
+			const consider = (cost: number, meld: Meld | null, next: number) => {
+				if (cost < way.cost) way = { cost, meld, spare: !meld, next };
 			};
 			if (free) consider(go(rest, pure, runs, false), null, key(rest, pure, runs, false));
 			for (const { mask: group, meld } of groups[first]) {
@@ -102,9 +104,9 @@ export function arrange(hand: number[], wild: number | null, spare = false): Arr
 				consider(go(mask & ~group, nowPure, nowRuns, free), meld, key(mask & ~group, nowPure, nowRuns, free));
 			}
 			known.set(at, way);
-			return way.points;
+			return way.cost;
 		};
-		const points = go(all, false, 0, spare);
+		const points = Math.floor(go(all, false, 0, spare) / LOOSE);
 		const melds: Meld[] = [];
 		const loose: number[] = [];
 		let thrown: number | null = null;
