@@ -1,16 +1,19 @@
-<script>
+<script lang="ts">
 	import Lobby from '../lib/Lobby.svelte';
 	import Board from './Board.svelte';
 	import Die from './Die.svelte';
-	import { COLORS } from './colors.js';
-	import * as model from './model.js';
+	import type { Seat, Started } from '../lib/matches.ts';
+	import type { AppProps } from '../lib/types.ts';
+	import { COLORS } from './colors.ts';
+	import * as model from './model.ts';
 
-	let { store, room, me } = $props();
+	let { store, room, me }: AppProps<model.State, model.Op> = $props();
+	type Playing = Started<model.Data, model.Options, model.Outcome>;
 
-	const colorOf = (match, seat) => COLORS[match.d.seat[seat]];
-	const who = (match, seat) => (match.pl[seat] === me ? 'You' : room.name(match.pl[seat]));
+	const colorOf = (match: Playing, seat: number) => COLORS[match.d.seat[seat]];
+	const who = (match: Playing, seat: number) => (match.pl[seat] === me ? 'You' : room.name(match.pl[seat]));
 
-	function told(match) {
+	function told(match: Playing) {
 		const { last } = match.d;
 		if (!last) return 'Roll a six to bring a token out.';
 		const name = who(match, last.seat);
@@ -21,7 +24,7 @@
 	}
 </script>
 
-{#snippet badge(match, user)}
+{#snippet badge(match: Playing, user: string)}
 	{@const seat = match.pl.indexOf(user)}
 	{@const [fill, ink, shape] = colorOf(match, seat)}
 	{@const home = match.d.tok[seat].filter((place) => place === model.homeOf(match.d.arms)).length}
@@ -38,7 +41,7 @@
 	<p class="small">2 to 4 play on the classic board, 5 or 6 on one with six arms. The die comes from the ID the server gives each roll, so nobody can choose it, and everyone's app checks it. If someone's been away for 12 hours, any player can skip their turn.</p>
 {/snippet}
 
-{#snippet board(match, { act, turn })}
+{#snippet board(match: Playing, { act, turn }: Seat<model.Move>)}
 	{@const { d } = match}
 	{@const seat = match.pl.indexOf(me)}
 	<div class="table">

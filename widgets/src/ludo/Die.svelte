@@ -1,6 +1,7 @@
-<script>
-	let { value, key, rolling, color } = $props();
-	const spots = {
+<script lang="ts">
+	/** `key`: anything that changes with each roll. `color`: the die's and its spots'. */
+	let { value, key, rolling, color }: { value: number; key: unknown; rolling: boolean; color: string[] } = $props();
+	const spots: Record<number, [x: number, y: number][]> = {
 		1: [[0, 0]],
 		2: [[-1, -1], [1, 1]],
 		3: [[-1, -1], [0, 0], [1, 1]],

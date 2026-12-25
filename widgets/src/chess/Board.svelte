@@ -1,10 +1,12 @@
-<script>
-	import { Chess } from 'chess.js';
+<script lang="ts">
+	import { Chess, type PieceSymbol } from 'chess.js';
 	import Dialog from '../lib/Dialog.svelte';
 	import Piece from './Piece.svelte';
+	import type { Started } from '../lib/matches.ts';
+	import type { Data, Options } from './model.ts';
 
-	let { match, flipped, turn, onmove } = $props();
-	const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+	let { match, flipped, turn, onmove }: { match: Started<Data, Options, unknown>; flipped: boolean; turn: boolean; onmove: (move: string) => void } = $props();
+	const names: Record<PieceSymbol, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 
 	// Its own value, so only a new position counts as a change, not every update of the match.
 	const fen = $derived(match.d.fen);
@@ -16,12 +18,12 @@
 	});
 	const check = $derived(chess.inCheck() ? chess.turn() : null);
 
-	let picked = $state(null);
-	let promoting = $state(null);
+	let picked = $state<string | null>(null);
+	let promoting = $state<{ from: string; to: string } | null>(null);
 	let focused = $state(0);
-	let drag = $state.raw(null);
-	let board;
-	const targets = $derived(new Set(moves.filter((move) => move.from === picked).map((move) => move.to)));
+	let drag = $state.raw<{ from: string; x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null);
+	let board: HTMLElement;
+	const targets = $derived(new Set<string>(moves.filter((move) => move.from === picked).map((move) => move.to)));
 
 	// The position moved on: nothing's picked any more.
 	$effect(() => {
@@ -30,7 +32,7 @@
 		promoting = null;
 	});
 
-	function go(from, to) {
+	function go(from: string, to: string) {
 		const found = moves.filter((move) => move.from === from && move.to === to);
 		if (!found.length) return false;
 		if (found[0].promotion) promoting = { from, to };
@@ -38,17 +40,17 @@
 		return true;
 	}
 
-	function press(name) {
+	function press(name: string) {
 		if (picked && picked !== name && go(picked, name)) return;
 		picked = picked !== name && moves.some((move) => move.from === name) ? name : null;
 	}
 
-	function down(event, square) {
-		if (event.button !== 0 || !moves.some((move) => move.from === square.name)) return;
-		drag = { from: square.name, x: event.clientX, y: event.clientY, dx: 0, dy: 0, was: picked, moved: false };
+	function down(event: PointerEvent & { currentTarget: HTMLElement }, name: string) {
+		if (event.button !== 0 || !moves.some((move) => move.from === name)) return;
+		drag = { from: name, x: event.clientX, y: event.clientY, dx: 0, dy: 0, moved: false };
 		event.currentTarget.setPointerCapture(event.pointerId);
 	}
-	function move(event) {
+	function move(event: PointerEvent) {
 		if (!drag) return;
 		const dx = event.clientX - drag.x;
 		const dy = event.clientY - drag.y;
@@ -57,7 +59,7 @@
 		drag = { ...drag, dx, dy, moved: true };
 	}
 	let dropped = false;
-	function up(event) {
+	function up(event: PointerEvent) {
 		if (!drag) return;
 		const { from, moved } = drag;
 		drag = null;
@@ -71,17 +73,18 @@
 		if (x < 0 || x > 7 || y < 0 || y > 7 || !go(from, squares[y * 8 + x].name)) picked = null;
 	}
 
-	function key(event) {
-		const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[event.key];
+	const steps: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 };
+	function key(event: KeyboardEvent) {
+		const step = steps[event.key];
 		if (!step) return;
 		event.preventDefault();
 		const to = focused + step;
 		if (to < 0 || to > 63 || (Math.abs(step) === 1 && to >> 3 !== focused >> 3)) return;
 		focused = to;
-		board.children[to].focus();
+		(board.children[to] as HTMLElement).focus();
 	}
 
-	const label = ({ name, piece }) => (piece ? `${name}, ${piece.color === 'w' ? 'white' : 'black'} ${names[piece.type]}` : name) + (targets.has(name) ? ', can move here' : '');
+	const label = ({ name, piece }: (typeof squares)[number]) => (piece ? `${name}, ${piece.color === 'w' ? 'white' : 'black'} ${names[piece.type]}` : name) + (targets.has(name) ? ', can move here' : '');
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -99,7 +102,7 @@
 			tabindex={i === focused ? 0 : -1}
 			onfocus={() => (focused = i)}
 			onclick={() => !dropped && press(name)}
-			onpointerdown={(event) => down(event, square)}
+			onpointerdown={(event) => down(event, name)}
 			onpointermove={move}
 			onpointerup={up}
 			onpointercancel={() => (drag = null)}
@@ -116,10 +119,11 @@
 </div>
 
 {#if promoting}
+	{@const { from, to } = promoting}
 	<Dialog title="Promote to" onclose={() => { promoting = null; picked = null; }}>
 		<div class="choices">
-			{#each ['q', 'r', 'b', 'n'] as type}
-				<button type="button" aria-label={names[type]} onclick={() => onmove(promoting.from + promoting.to + type)}>
+			{#each ['q', 'r', 'b', 'n'] as const as type}
+				<button type="button" aria-label={names[type]} onclick={() => onmove(from + to + type)}>
 					<svg viewBox="0 0 45 45"><Piece {type} white={chess.turn() === 'w'} /></svg>
 				</button>
 			{/each}

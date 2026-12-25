@@ -1,26 +1,47 @@
-<script>
+<script lang="ts" generics="D, O extends object, R extends Result, A extends object">
 	/* The games' table of matches, and around each one: who plays, whose turn, resigning. */
 	import Avatar from './Avatar.svelte';
 	import Dialog from './Dialog.svelte';
 	import Icon from './Icon.svelte';
-	import { newId } from './store.svelte.js';
+	import Share from './Share.svelte';
+	import type { Snippet } from 'svelte';
+	import { newId } from './check.ts';
+	import type { IconName } from './icons.ts';
+	import type { GameModel, GameOp, Games, Match, Result, Seat, Started } from './matches.ts';
+	import { message } from './message.ts';
+	import type { AppProps } from './types.ts';
 
-	let { store, room, me, title, icon, model, rules, lateLabel, options, board, order = (match) => match.pl, badge } = $props();
+	type Playing = Started<D, O, R>;
+	interface Props extends AppProps<Games<D, O, R>, GameOp<O, A>> {
+		title: string;
+		icon: IconName;
+		model: GameModel<D, O, R>;
+		rules: Snippet;
+		/** What the others can do when someone's been away. */
+		lateLabel: string;
+		/** Choices for a new game, which it puts in the object it's given. */
+		options?: Snippet<[chosen: Partial<O>]>;
+		board: Snippet<[match: Playing, seat: Seat<A>]>;
+		/** The players in the order they're shown. */
+		order?: (match: Playing) => string[];
+		badge?: Snippet<[match: Playing, user: string]>;
+	}
+	let { store, room, me, title, icon, model, rules, lateLabel, options, board, order = (match) => match.pl, badge }: Props = $props();
 	const { game, isLate } = $derived(model);
 
 	const games = $derived(store.view.games);
-	const mine = (match) => match.pl.includes(me);
-	const turnOf = (match) => (match.st === 'on' ? game.turn(match) : null);
+	const mine = (item: Match<D, O, R>) => item.pl.includes(me);
+	const turnOf = (item: Match<D, O, R>) => (item.st === 'on' ? game.turn(item) : null);
 
 	// svelte-ignore state_referenced_locally
 	const playing = store.view.games.filter((match) => match.st === 'on' && mine(match));
-	let openId = $state(playing.find((match) => turnOf(match) === me)?.id ?? (playing.length === 1 ? playing[0].id : null));
+	let openId = $state<string | null>(playing.find((match) => turnOf(match) === me)?.id ?? (playing.length === 1 ? playing[0].id : null));
 	const match = $derived(games.find((other) => other.id === openId));
 
 	let creating = $state(false);
 	let quitting = $state(false);
 	let showingRules = $state(false);
-	let chosen = $state({});
+	let chosen = $state<Partial<O>>({});
 
 	let now = $state(Date.now());
 	$effect(() => {
@@ -28,12 +49,12 @@
 		return () => clearInterval(timer);
 	});
 
-	const send = (t, more) => store.dispatch({ t, id: match.id, ...more });
-	const act = (move) => send('act', { n: match.n, ...move });
+	const send = (t: 'join' | 'leave' | 'start' | 'del' | 'quit') => match && store.dispatch({ t, id: match.id });
+	const act = (move: A) => match && store.dispatch({ t: 'act', id: match.id, n: match.n, ...move });
 
 	function create() {
 		const id = newId();
-		store.dispatch({ t: 'new', id, o: $state.snapshot(chosen) });
+		store.dispatch({ t: 'new', id, o: $state.snapshot(chosen) as Partial<O> });
 		openId = id;
 	}
 	function startNew() {
@@ -41,28 +62,30 @@
 		else create();
 	}
 
-	const names = (users) => users.map((user) => (user === me ? 'You' : room.name(user))).join(', ');
-	const mayJoin = (item) => item.st === 'open' && !mine(item) && item.pl.length < game.max && !store.readOnly;
+	const names = (users: string[]) => users.map((user) => (user === me ? 'You' : room.name(user))).join(', ');
+	const mayJoin = (item: Match<D, O, R>) => item.st === 'open' && !mine(item) && item.pl.length < game.max && !store.readOnly;
 
-	const sections = $derived(
-		[
+	const sections = $derived.by(() => {
+		const all: [name: string, items: Match<D, O, R>[]][] = [
 			['Your games', games.filter((item) => item.st !== 'done' && mine(item))],
 			['Open to join', games.filter((item) => item.st === 'open' && !mine(item))],
 			['Others playing', games.filter((item) => item.st === 'on' && !mine(item))],
 			['Finished', games.filter((item) => item.st === 'done')]
-		].filter(([, items]) => items.length)
-	);
+		];
+		return all.filter(([, items]) => items.length);
+	});
 
-	function summary(item) {
+	function summary(item: Match<D, O, R>) {
 		if (item.st === 'open') return item.pl.length < game.min ? 'Waiting for players' : `${item.pl.length} of ${game.max} players`;
-		if (item.st === 'on') return turnOf(item) === me ? 'Your turn' : `${room.name(turnOf(item))}'s turn`;
+		if (item.st === 'on') return turning(game.turn(item));
 		return result(item);
 	}
-	function result(item) {
-		const { win } = item.res;
+	const turning = (user: string) => (user === me ? 'Your turn' : `${room.name(user)}'s turn`);
+	function result(item: Match<D, O, R>) {
+		const win = item.res?.win;
 		return win ? (win === me ? 'You won' : `${room.name(win)} won`) : 'Draw';
 	}
-	const reasons = {
+	const reasons: Record<NonNullable<Result['why']>, string> = {
 		mate: 'by checkmate',
 		quit: 'by resignation',
 		late: 'as the other player was away',
@@ -114,7 +137,7 @@
 		<header class="top">
 			<button class="icon" aria-label="All games" onclick={() => (openId = null)}><Icon name="arrow_back" size={24} /></button>
 			<h1 aria-live="polite">
-				{#if match.st === 'open'}{title}{:else if match.st === 'on'}{turn === me ? 'Your turn' : `${room.name(turn)}'s turn`}{:else}{result(match)}{/if}
+				{#if match.st === 'open'}{title}{:else if turn}{turning(turn)}{:else}{result(match)}{/if}
 			</h1>
 			{#if match.st === 'on' && mine(match) && !store.readOnly}
 				<button class="icon" aria-label="Leave the game" title="Leave the game" onclick={() => (quitting = true)}><Icon name="flag" size={24} /></button>
@@ -134,6 +157,9 @@
 						{#if game.max > game.min}
 							<button class="btn filled" disabled={match.pl.length < game.min} onclick={() => send('start')}><Icon name="play_arrow" /> Start</button>
 						{/if}
+						{#if match.pl.length < game.max}
+							{#key match.id}<Share {store} label="Invite the chat" message={() => message(`Who's up for ${title}? I've opened a game, join in the widget here.`)} />{/key}
+						{/if}
 						<button class="btn text" onclick={() => send('del')}>Cancel game</button>
 					{:else if mine(match)}
 						<button class="btn text" onclick={() => send('leave')}>Leave</button>
@@ -143,12 +169,12 @@
 				</div>
 			</div>
 		{:else}
-			{#if match.st === 'done'}
+			{#if match.res}
 				<div class="card over">
 					<Icon name={match.res.win ? 'trophy' : 'handshake'} size={32} />
 					<p class="grow">
 						<b>{result(match)}</b>
-						{reasons[match.res.why] ?? ''}
+						{match.res.why ? reasons[match.res.why] : ''}
 					</p>
 					<button class="btn filled" disabled={store.readOnly} onclick={startNew}>New game</button>
 				</div>
@@ -162,14 +188,18 @@
 				{/each}
 			</ul>
 			{@render board(match, { act, mine: mine(match) && !store.readOnly, turn: turn === me && !store.readOnly })}
-			{#if mine(match) && turn !== me && isLate(match, now)}
-				<button class="btn tonal" onclick={() => send('late', { n: match.n })}><Icon name="skip_next" /> {lateLabel}</button>
+			{#if turn && mine(match) && turn !== me}
+				<div class="chips">
+					<!-- Once for each of their turns. -->
+					{#key `${match.id} ${match.n}`}<Share {store} label="Remind them" icon="notifications" kind="quiet" message={() => message(room.tag(turn), `, it's your turn in ${title}.`)} />{/key}
+					{#if isLate(match, now)}<button class="btn tonal" onclick={() => store.dispatch({ t: 'late', id: match.id, n: match.n })}><Icon name="skip_next" /> {lateLabel}</button>{/if}
+				</div>
 			{/if}
 		{/if}
 	{/if}
 </div>
 
-{#if creating}
+{#if creating && options}
 	<Dialog title="New game" action="Create" onsubmit={create} onclose={() => (creating = false)}>
 		{@render options(chosen)}
 	</Dialog>

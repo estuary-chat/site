@@ -1,36 +1,41 @@
-<script>
+<script lang="ts">
 	import Icon from '../lib/Icon.svelte';
 	import Lobby from '../lib/Lobby.svelte';
 	import Board from './Board.svelte';
 	import Piece from './Piece.svelte';
-	import * as model from './model.js';
+	import type { Result, Seat, Started } from '../lib/matches.ts';
+	import type { AppProps } from '../lib/types.ts';
+	import * as model from './model.ts';
 
-	let { store, room, me } = $props();
-	const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
+	let { store, room, me }: AppProps<model.State, model.Op> = $props();
+	type Playing = Started<model.Data, model.Options, Result>;
+	const SIDES: [side: model.Options['side'], label: string][] = [['white', 'White'], ['any', 'Random'], ['black', 'Black']];
+	type Type = 'p' | 'n' | 'b' | 'r' | 'q';
+	const names: Record<Type, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
 
 	/** What each side has taken, and who's ahead. */
-	function taken(fen) {
-		const full = { p: 8, n: 2, b: 2, r: 2, q: 1 };
-		const worth = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+	function taken(fen: string) {
+		const full: [Type, count: number][] = [['p', 8], ['n', 2], ['b', 2], ['r', 2], ['q', 1]];
+		const worth: Partial<Record<string, number>> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 		const board = fen.split(' ')[0];
-		const lost = (side) =>
-			Object.entries(full).flatMap(([type, count]) => {
+		const lost = (side: number) =>
+			full.flatMap(([type, count]) => {
 				const letter = side === 0 ? type.toUpperCase() : type;
-				return Array(Math.max(0, count - board.split(letter).length + 1)).fill(type);
+				return Array<Type>(Math.max(0, count - board.split(letter).length + 1)).fill(type);
 			});
-		const points = (side) => [...board].reduce((sum, letter) => sum + (letter === (side === 0 ? letter.toUpperCase() : letter.toLowerCase()) ? (worth[letter.toLowerCase()] ?? 0) : 0), 0);
+		const points = (side: number) => [...board].reduce((sum, letter) => sum + (letter === (side === 0 ? letter.toUpperCase() : letter.toLowerCase()) ? (worth[letter.toLowerCase()] ?? 0) : 0), 0);
 		return [0, 1].map((side) => ({ pieces: lost(1 - side), ahead: points(side) - points(1 - side) }));
 	}
 </script>
 
-{#snippet badge(match, user)}
+{#snippet badge(match: Playing, user: string)}
 	<svg viewBox="2 2 41 41" width="32" height="32" aria-hidden="true"><Piece type="k" white={match.d.side[0] === user} /></svg>
 {/snippet}
 
-{#snippet options(chosen)}
+{#snippet options(chosen: Partial<model.Options>)}
 	<p>You play</p>
 	<div class="seg">
-		{#each [['white', 'White'], ['any', 'Random'], ['black', 'Black']] as [side, label]}
+		{#each SIDES as [side, label] (side)}
 			<button type="button" aria-pressed={(chosen.side ?? 'any') === side} onclick={() => (chosen.side = side)}>{label}</button>
 		{/each}
 	</div>
@@ -41,10 +46,10 @@
 	<p class="small">It's a draw when the same position comes up three times, after fifty moves without a capture or pawn move, or if you both agree. There's no clock: if someone hasn't moved for 3 days, the other can claim the win.</p>
 {/snippet}
 
-{#snippet board(match, { act, mine, turn })}
+{#snippet board(match: Playing, { act, mine, turn }: Seat<model.Move>)}
 	{@const flipped = match.d.side[1] === me}
 	{@const sides = taken(match.d.fen)}
-	{#snippet captures(side)}
+	{#snippet captures(side: number)}
 		<p class="taken" aria-label="Taken: {sides[side].pieces.map((type) => names[type]).join(', ') || 'nothing'}">
 			{#each sides[side].pieces as type}<svg viewBox="6 4 33 36" width="20" height="22" aria-hidden="true"><Piece {type} white={side === 1} /></svg>{/each}
 			{#if sides[side].ahead > 0}<span class="small">+{sides[side].ahead}</span>{/if}

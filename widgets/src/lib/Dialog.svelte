@@ -1,10 +1,23 @@
-<script>
+<script lang="ts">
 	/* A Material dialog. `onsubmit` makes it a form whose main button is `action`. */
-	let { title, action, danger = false, disabled = false, onsubmit, onclose, children, extra } = $props();
-	let dialog;
+	import type { Snippet } from 'svelte';
+
+	interface Props {
+		title: string;
+		action?: string;
+		danger?: boolean;
+		disabled?: boolean;
+		onsubmit?: () => void;
+		onclose: () => void;
+		children?: Snippet;
+		/** More buttons; it's given what closes the dialog. */
+		extra?: Snippet<[close: () => void]>;
+	}
+	let { title, action, danger = false, disabled = false, onsubmit, onclose, children, extra }: Props = $props();
+	let dialog: HTMLDialogElement;
 	$effect(() => dialog.showModal());
 
-	function submit(event) {
+	function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (disabled) return;
 		onsubmit?.();

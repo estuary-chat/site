@@ -1,6 +1,6 @@
-<script>
+<script lang="ts">
 	/** Estuary's mark (the app's launcher icon): the glyph on its orange tile. */
-	let { size = 72 } = $props();
+	let { size = 72 }: { size?: number } = $props();
 	// The gradient's id, unique per mark on the page.
 	const uid = $props.id();
 </script>

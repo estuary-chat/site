@@ -1,13 +1,14 @@
-<script>
+<script lang="ts">
 	import '#lib/app.css';
 	import font from '#lib/fonts/quicksand.ttf?url';
+	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import Mark from '#lib/Mark.svelte';
-	import { source } from '#lib/release.js';
+	import { source } from '#lib/release.ts';
 
-	let { children } = $props();
+	let { children }: { children: Snippet } = $props();
 
-	const current = (path) => (page.url.pathname === path ? 'page' : undefined);
+	const current = (path: string) => (page.url.pathname === path ? 'page' : undefined);
 </script>
 
 <svelte:head>
@@ -23,6 +24,7 @@
 	</a>
 	<nav aria-label="Main">
 		<a href="/#download">Download</a>
+		<a href="/widgets" aria-current={current('/widgets')}>Widgets</a>
 		<!-- Wide screens only; on phones they're in the footer. -->
 		<a class="wide" href="/privacy" aria-current={current('/privacy')}>Privacy</a>
 		<a class="wide" href={source}>GitHub</a>
@@ -44,6 +46,7 @@
 		</div>
 		<nav aria-label="Footer">
 			<a href="/#download">Download</a>
+			<a href="/widgets">Widgets</a>
 			<a href="/privacy">Privacy policy</a>
 			<a href={source}>Source code</a>
 			<a href="mailto:contact@sanyamseac.rf.gd">contact@sanyamseac.rf.gd</a>

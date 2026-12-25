@@ -1,7 +1,7 @@
 /*
  * The widgets' look: the site's and the app's (src/lib/app.css). Material 3 colours generated from
  * the brand orange #F26B1D (SchemeFidelity, standard contrast), Quicksand, rounder corners. The app
- * can put its own colours over these (theme.js).
+ * can put its own colours over these (theme.ts).
  */
 @font-face {
 	font-family: 'Quicksand';
@@ -195,6 +195,7 @@ body {
 	padding: 0 1.25rem;
 	border-radius: 999px;
 	font-weight: 700;
+	text-decoration: none;
 	transition:
 		background-color 0.2s,
 		border-radius 0.2s,

@@ -1,5 +1,6 @@
-<script>
-	import { playListing, source } from '#lib/release.js';
+<script lang="ts">
+	import type { PageProps } from './$types';
+	import { playListing, source } from '#lib/release.ts';
 	import addAccount from '#lib/screenshots/add-account.jpg';
 	import chats from '#lib/screenshots/chats.jpg';
 	import chat from '#lib/screenshots/chat.jpg';
@@ -90,13 +91,12 @@
 		}
 	];
 
-	/** @type {{ data: { release: import('#lib/release.js').Release } }} */
-	let { data } = $props();
-	// The downloads from the GitHub releases, read when the site was built (+page.server.js).
+	let { data }: PageProps = $props();
+	// The downloads from the GitHub releases, read when the site was built (+page.server.ts).
 	const release = $derived(data.release);
 
-	/** @param {string[]} names "A, B and C" */
-	const list = (names) =>
+	/** "A, B and C" */
+	const list = (names: string[]) =>
 		names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 	// "Android, Windows, Linux and macOS": the systems the release has builds for.
 	const systems = $derived(list(release.platforms.map((p) => p.name)));
@@ -118,7 +118,7 @@
 	<meta property="og:image:width" content="1024" />
 	<meta property="og:image:height" content="500" />
 	<meta property="og:image:alt" content="Estuary's icon and its name: all your chats, in one inbox." />
-	<!-- Brings the version and the downloads up to date with the latest release (#lib/release.js). -->
+	<!-- Brings the version and the downloads up to date with the latest release (#lib/release.ts). -->
 	<script src="/latest-release.js" defer></script>
 	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
@@ -295,7 +295,7 @@
 									</li>
 								{/each}
 							</ul>
-							<!-- From an older release when the newest lacks this build (#lib/release.js). -->
+							<!-- From an older release when the newest lacks this build (#lib/release.ts). -->
 							<a
 								class="from"
 								href={build.url}

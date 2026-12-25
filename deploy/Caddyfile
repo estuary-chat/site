@@ -20,6 +20,12 @@ estuary.devs.surf {
 		reverse_proxy 127.0.0.1:5000
 	}
 	root * /var/www/estuary
+	# The widget library is /widgets and each widget is /widgets/<name>: the addresses to give out.
+	# /widget and /widget/<name> are the same. Rooms already have widgets at /widget/<name>, so
+	# those answer there rather than redirect. Their files are in widget/, whichever is asked for.
+	@library path /widget /widget/ /widgets/
+	redir @library /widgets 308
+	uri /widgets/* replace /widgets/ /widget/ 1
 	# /privacy is privacy.html.
 	try_files {path} {path}.html
 	header {
@@ -27,15 +33,16 @@ estuary.devs.surf {
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 	}
-	@site not path /widget/*
+	@site not path /widget/* /widgets/*
 	header @site {
 		# font-src: Quicksand, served from this site (/_app/immutable/assets/). script-src and
-		# connect-src: /latest-release.js, which asks GitHub's API for the app's latest release.
+		# connect-src: /latest-release.js, which asks GitHub's API for the app's latest release;
+		# script-src also /copy-address.js, the widget library's buttons.
 		Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src https://api.github.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	}
 	# The room widgets: shown in frames by Matrix clients, which can be at any address (so no
 	# frame-ancestors). They run scripts but reach nothing: all they do goes through the client.
-	@widget path /widget/*
+	@widget path /widget/* /widgets/*
 	header @widget Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
 	# Hashed file names: they never change.
 	@immutable path /_app/immutable/* /widget/assets/*

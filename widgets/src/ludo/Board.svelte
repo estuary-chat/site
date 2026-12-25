@@ -1,9 +1,20 @@
-<script>
-	import { COLORS } from './colors.js';
-	import { PER_ARM, homeOf, isSafe, lapOf, movable } from './model.js';
+<script lang="ts">
+	import type { Started } from '../lib/matches.ts';
+	import { COLORS } from './colors.ts';
+	import { PER_ARM, homeOf, isSafe, lapOf, movable, type Data } from './model.ts';
+
+	type Point = [x: number, y: number];
+	/** A token, where it's drawn and how big. */
+	interface Token {
+		player: number;
+		token: number;
+		far: number;
+		at: Point;
+		scale: number;
+	}
 
 	/* Any number of arms: each is three squares wide and six long, on a side of the centre. */
-	let { match, seat, choose } = $props();
+	let { match, seat, choose }: { match: Started<Data, unknown, unknown>; seat: number | null; choose: (token: number) => void } = $props();
 	const d = $derived(match.d);
 	const arms = $derived(d.arms);
 	const turn = $derived((2 * Math.PI) / arms);
@@ -15,10 +26,10 @@
 	const size = $derived(arms === 4 ? 7.8 : 9.55);
 
 	/** A point of arm `arm`: `x` across it, `y` out from the centre. */
-	const place = (arm, x, y) => [x * Math.cos(arm * turn) + y * Math.sin(arm * turn), x * Math.sin(arm * turn) - y * Math.cos(arm * turn)];
+	const place = (arm: number, x: number, y: number): Point => [x * Math.cos(arm * turn) + y * Math.sin(arm * turn), x * Math.sin(arm * turn) - y * Math.cos(arm * turn)];
 
 	/** Square `index` of an arm: up its left column, across the end, down its right one. */
-	const local = (index) => (index < 6 ? [-1, index] : index === 6 ? [0, 5] : [1, 12 - index]);
+	const local = (index: number): Point => (index < 6 ? [-1, index] : index === 6 ? [0, 5] : [1, 12 - index]);
 	const track = $derived(
 		Array.from({ length: arms * PER_ARM }, (_, square) => {
 			const arm = Math.floor(square / PER_ARM);
@@ -28,11 +39,11 @@
 	);
 	const columns = $derived(Array.from({ length: arms * 5 }, (_, i) => ({ arm: Math.floor(i / 5), at: place(Math.floor(i / 5), 0, inner + (i % 5) + 0.5) })));
 
-	const owner = (arm) => d.seat.indexOf(arm);
-	const yardAt = (arm) => place(arm + 0.5, 0, yard.at);
+	const owner = (arm: number) => d.seat.indexOf(arm);
+	const yardAt = (arm: number) => place(arm + 0.5, 0, yard.at);
 
 	/** Where a token stands: `far` squares on, or in its yard. */
-	function spot(player, token, far) {
+	function spot(player: number, token: number, far: number): Point {
 		const arm = d.seat[player];
 		if (far < 0) {
 			const [x, y] = yardAt(arm);
@@ -46,7 +57,7 @@
 	}
 
 	const tokens = $derived.by(() => {
-		const all = d.tok.flatMap((places, player) => (d.out.includes(player) ? [] : places.map((far, token) => ({ player, token, far, at: spot(player, token, far) }))));
+		const all = d.tok.flatMap((places, player) => (d.out.includes(player) ? [] : places.map((far, token): Token => ({ player, token, far, at: spot(player, token, far), scale: 1 }))));
 		// Those on the same square stand next to each other.
 		const groups = Map.groupBy(all, ({ at }) => at.map((n) => n.toFixed(2)).join());
 		for (const group of groups.values()) {
@@ -61,7 +72,7 @@
 	});
 	const options = $derived(seat !== null && d.die !== null ? movable(d, seat, d.die) : []);
 	/** Any of the tokens standing together stands for all of them. */
-	const optionOf = (item) => (item.player === seat ? options.find((token) => d.tok[seat][token] === item.far) : undefined);
+	const optionOf = (item: Token) => (seat !== null && item.player === seat ? options.find((token) => d.tok[seat][token] === item.far) : undefined);
 	const STAR = 'M0-.34.1-.11.33-.1.15.05.21.28 0 .15-.21.28-.15.05-.33-.1-.1-.11z';
 </script>
 
@@ -100,7 +111,7 @@
 			tabindex={main ? 0 : undefined}
 			aria-label="{main ? 'Move token' : 'Token'} {item.token + 1} of {item.player + 1}, {item.far < 0 ? 'in the yard' : item.far === homeOf(arms) ? 'home' : `square ${item.far + 1}`}"
 			onclick={() => option !== undefined && choose(option)}
-			onkeydown={(event) => main && (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), choose(option))}
+			onkeydown={(event) => main && (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), choose(item.token))}
 		>
 			{#if option !== undefined}<circle r=".62" class="halo" /><circle r=".8" fill="transparent" />{/if}
 			<circle r=".4" {fill} class="body" />

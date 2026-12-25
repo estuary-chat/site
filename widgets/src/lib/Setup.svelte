@@ -1,20 +1,16 @@
-<script>
-	import { addressFor } from './host.js';
+<script lang="ts">
+	import { addressFor } from '../../catalog.ts';
+	import { copy } from './copy.ts';
 	import Icon from './Icon.svelte';
 
-	let { name, title, inClient } = $props();
-	const address = $derived(addressFor(name));
+	let { name, title, inClient }: { name: string; title: string; inClient: boolean } = $props();
+	const address = $derived(addressFor(name, location.origin));
 	let copied = $state(false);
-	let field;
+	let field: HTMLTextAreaElement;
 
-	async function copy() {
-		try {
-			await navigator.clipboard.writeText(address);
-		} catch {
-			field.select();
-			document.execCommand('copy');
-		}
-		copied = true;
+	async function press() {
+		copied = await copy(address);
+		if (!copied) field.select();
 		setTimeout(() => (copied = false), 2000);
 	}
 </script>
@@ -29,7 +25,10 @@
 			<p>A widget for Matrix rooms. Add it to a room with this address:</p>
 		{/if}
 		<textarea class="field" readonly rows="4" aria-label="Address" bind:this={field} onfocus={() => field.select()} value={address}></textarea>
-		<button class="btn filled" onclick={copy}><Icon name={copied ? 'check' : 'content_copy'} /> {copied ? 'Copied' : 'Copy address'}</button>
+		<div class="buttons">
+			<button class="btn filled" onclick={press}><Icon name={copied ? 'check' : 'content_copy'} /> {copied ? 'Copied' : 'Copy address'}</button>
+			{#if !inClient}<a class="btn tonal" href="?try"><Icon name="play_arrow" /> Try it</a>{/if}
+		</div>
 		<dl>
 			<dt>Estuary</dt>
 			<dd>Open the room's info, then Extensions, and paste the address.</dd>
@@ -37,6 +36,7 @@
 			<dd>Send <code>/addwidget</code> followed by the address.</dd>
 		</dl>
 		<p class="small">Everything is saved in the room itself. Nothing is sent to this site.</p>
+		{#if !inClient}<p><a href="/widgets">More widgets</a></p>{/if}
 	</div>
 </div>
 
@@ -60,5 +60,16 @@
 	}
 	code {
 		font-size: 0.875em;
+	}
+	.buttons {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.5rem;
+	}
+	p a {
+		color: var(--primary);
+		font-weight: 700;
+		text-underline-offset: 0.22em;
 	}
 </style>

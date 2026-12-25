@@ -1,35 +1,36 @@
-<script>
+<script lang="ts">
 	import Dialog from '../lib/Dialog.svelte';
 	import Icon from '../lib/Icon.svelte';
-	import { newId } from '../lib/store.svelte.js';
-	import { time } from './times.js';
+	import { newId } from '../lib/check.ts';
+	import type { Op } from './model.ts';
+	import { time } from './times.ts';
 
-	let { oncreate, onclose } = $props();
+	let { oncreate, onclose }: { oncreate: (op: Extract<Op, { t: 'new' }>) => void; onclose: () => void } = $props();
 	let title = $state('');
 	let from = $state(9);
 	let to = $state(18);
 	let step = $state(30);
-	let days = $state.raw([]);
+	let days = $state.raw<number[]>([]);
 
 	const today = new Date();
 	today.setHours(0, 0, 0, 0);
 	let month = $state.raw(new Date(today.getFullYear(), today.getMonth(), 1));
-	const shift = (by) => (month = new Date(month.getFullYear(), month.getMonth() + by, 1));
+	const shift = (by: number) => (month = new Date(month.getFullYear(), month.getMonth() + by, 1));
 	const isThisMonth = $derived(month <= today);
 
 	const firstDay = new Intl.Locale(navigator.language).getWeekInfo?.().firstDay ?? 1;
 	const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(undefined, { weekday: 'narrow' }).format(new Date(2024, 0, firstDay + i)));
 	const blank = $derived((month.getDay() - firstDay + 7) % 7);
 	const dates = $derived(Array.from({ length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1)));
-	const toggle = (day) => (days = days.includes(day) ? days.filter((other) => other !== day) : [...days, day].sort((a, b) => a - b));
+	const toggle = (day: number) => (days = days.includes(day) ? days.filter((other) => other !== day) : [...days, day].sort((a, b) => a - b));
 
-	const hour = (h) => time(new Date(2024, 0, 1, h) / 60_000);
+	const hour = (h: number) => time(new Date(2024, 0, 1, h).getTime() / 60_000);
 	const valid = $derived(title.trim() && days.length > 0 && days.length <= 31 && to > from);
 	function create() {
 		const starts = days.map((day) => {
 			const start = new Date(day);
 			start.setHours(from);
-			return start / 60_000;
+			return start.getTime() / 60_000;
 		});
 		oncreate({ t: 'new', id: newId(), title: title.trim(), starts, len: ((to - from) * 60) / step, step });
 	}

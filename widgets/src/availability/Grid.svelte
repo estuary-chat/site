@@ -1,20 +1,21 @@
-<script>
-	import { fromHex, slotStart, slotsOf, tally, toHex } from './model.js';
-	import { date, day, ofDay, time, weekday, zone } from './times.js';
+<script lang="ts">
+	import type { Room } from '../lib/room.svelte.ts';
+	import { fromHex, slotStart, slotsOf, tally, toHex, type Poll } from './model.ts';
+	import { date, day, ofDay, time, weekday, zone } from './times.ts';
 
-	let { poll, me, room, editing, onanswer } = $props();
+	let { poll, me, room, editing, onanswer }: { poll: Poll; me: string; room: Room; editing: boolean; onanswer: (hex: string) => void } = $props();
 	const slots = $derived(slotsOf(poll));
 	const saved = $derived(fromHex(poll.ans[me] ?? '', slots));
 	/** Marked here and not sent yet: sent once, a moment after the last mark. */
-	let draft = $state.raw(null);
+	let draft = $state.raw<boolean[] | null>(null);
 	const bits = $derived(draft ?? saved);
 	const everyone = $derived(tally(poll));
 	const people = $derived(Object.keys(poll.ans));
 
-	let timer;
+	let timer: ReturnType<typeof setTimeout> | undefined;
 	function flush() {
 		clearTimeout(timer);
-		timer = null;
+		timer = undefined;
 		if (!draft) return;
 		const hex = toHex(draft);
 		if (hex !== poll.ans[me]) onanswer(hex);
@@ -24,12 +25,15 @@
 		clearTimeout(timer);
 		timer = setTimeout(flush, 1200);
 	};
-	$effect(() => () => timer && flush());
+	$effect(() => () => {
+		if (timer) flush();
+	});
 
 	/* Dragging marks (or clears) the box between where it began and where it is. */
-	let paint = null;
-	let grid;
-	function box(from, to, base, value) {
+	let paint: { from: number; base: boolean[]; value: boolean } | null = null;
+	let grid: HTMLElement;
+	const cellOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-slot]') : null);
+	function box(from: number, to: number, base: boolean[], value: boolean) {
 		const [c1, c2] = [Math.floor(from / poll.len), Math.floor(to / poll.len)].sort((a, b) => a - b);
 		const [r1, r2] = [from % poll.len, to % poll.len].sort((a, b) => a - b);
 		return base.map((old, slot) => {
@@ -38,8 +42,8 @@
 			return column >= c1 && column <= c2 && row >= r1 && row <= r2 ? value : old;
 		});
 	}
-	function down(event) {
-		const cell = event.target.closest('[data-slot]');
+	function down(event: PointerEvent) {
+		const cell = cellOf(event.target);
 		if (!editing || !cell || event.button !== 0) return;
 		clearTimeout(timer);
 		const from = Number(cell.dataset.slot);
@@ -48,9 +52,9 @@
 		// So the moves go to whatever is under a finger, not where it began.
 		if (cell.hasPointerCapture(event.pointerId)) cell.releasePointerCapture(event.pointerId);
 	}
-	function move(event) {
+	function move(event: PointerEvent) {
 		if (!paint) return;
-		const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-slot]');
+		const cell = cellOf(document.elementFromPoint(event.clientX, event.clientY));
 		if (cell && grid.contains(cell)) draft = box(paint.from, Number(cell.dataset.slot), paint.base, paint.value);
 	}
 	function up() {
@@ -60,28 +64,29 @@
 	}
 
 	let focused = $state(0);
-	let looking = $state(null);
-	function key(event) {
-		const step = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -poll.len, ArrowRight: poll.len }[event.key];
+	let looking = $state<number | null>(null);
+	function key(event: KeyboardEvent) {
+		const steps: Partial<Record<string, number>> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -poll.len, ArrowRight: poll.len };
+		const step = steps[event.key];
 		if (step) {
 			event.preventDefault();
 			const to = focused + step;
 			if (to < 0 || to >= slots || (Math.abs(step) === 1 && Math.floor(to / poll.len) !== Math.floor(focused / poll.len))) return;
 			focused = to;
-			grid.querySelector(`[data-slot="${to}"]`).focus();
+			grid.querySelector<HTMLElement>(`[data-slot="${to}"]`)?.focus();
 		} else if (editing && (event.key === ' ' || event.key === 'Enter')) {
 			event.preventDefault();
 			draft = box(focused, focused, bits, !bits[focused]);
 			later();
 		}
 	}
-	const label = (slot) => {
+	const label = (slot: number) => {
 		const start = slotStart(poll, slot);
 		const when = `${day(start)}, ${time(start)}`;
 		return editing ? `${when}, ${bits[slot] ? 'free' : 'not free'}` : `${when}, ${everyone[slot].length} of ${people.length} free`;
 	};
-	const names = (users) => users.map((user) => (user === me ? 'You' : room.name(user))).join(', ');
-	const full = (start) => ofDay(start) % 60 === 0;
+	const names = (users: string[]) => users.map((user) => (user === me ? 'You' : room.name(user))).join(', ');
+	const full = (start: number) => ofDay(start) % 60 === 0;
 </script>
 
 <svelte:window onpointermove={move} onpointerup={up} onpointercancel={up} onpagehide={flush} />

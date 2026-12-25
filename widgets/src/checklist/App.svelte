@@ -1,47 +1,62 @@
-<script>
+<script lang="ts">
 	import Avatar from '../lib/Avatar.svelte';
 	import Dialog from '../lib/Dialog.svelte';
 	import Icon from '../lib/Icon.svelte';
-	import { newId } from '../lib/store.svelte.js';
-	import { orderAt } from './model.js';
+	import Tell from '../lib/Tell.svelte';
+	import { message } from '../lib/message.ts';
+	import { newId } from '../lib/check.ts';
+	import type { AppProps } from '../lib/types.ts';
+	import { orderAt, type Item, type Op, type State } from './model.ts';
 
-	let { store, room, me } = $props();
+	let { store, room, me }: AppProps<State, Op> = $props();
 	const items = $derived(store.view.items);
 	const open = $derived(items.filter((item) => !item.done));
 	const done = $derived(items.filter((item) => item.done));
 
 	let adding = $state('');
-	let editing = $state(null);
-	let titling = $state(null);
+	let editing = $state<Item | null>(null);
+	let titling = $state<string | null>(null);
 	let clearing = $state(false);
 	let showDone = $state(true);
 
-	function add(event) {
+	function add(event: SubmitEvent) {
 		event.preventDefault();
 		if (!adding.trim()) return;
 		store.dispatch({ t: 'add', id: newId(), v: adding.trim() });
 		adding = '';
 	}
 
+	/* Given to someone: the chat can hear about it, and the person gets notified. */
+	let tell = $state(false);
+	const told = $derived.by(() => {
+		if (!editing) return null;
+		const { id, who } = editing;
+		const v = editing.v.trim();
+		if (!who || !v || who === items.find((item) => item.id === id)?.who) return null;
+		const what = `“${v}” (${store.view.title})`;
+		return who === me ? message(`I'll do this one: ${what}.`) : message(room.tag(who), `, this one's yours: ${what}.`);
+	});
+
 	/* Moving: by its handle, or the arrow keys on it. */
-	let drag = $state.raw(null);
-	let list = $state();
+	let drag = $state.raw<{ id: string; to: number } | null>(null);
+	let list = $state<HTMLElement>();
 	const shown = $derived.by(() => {
 		if (!drag) return open;
-		const others = open.filter((item) => item.id !== drag.id);
-		const item = open.find((other) => other.id === drag.id);
-		return item ? others.toSpliced(drag.to, 0, item) : open;
+		const { id, to } = drag;
+		const others = open.filter((item) => item.id !== id);
+		const item = open.find((other) => other.id === id);
+		return item ? others.toSpliced(to, 0, item) : open;
 	});
-	function move(id, to) {
+	function move(id: string, to: number) {
 		const others = open.filter((item) => item.id !== id);
 		const from = open.findIndex((item) => item.id === id);
 		if (to === from || to < 0 || to > others.length) return;
 		store.dispatch({ t: 'move', id, o: orderAt(others, to) });
 	}
-	function dragMove(event) {
-		if (!drag) return;
-		const rows = [...list.children];
-		const others = rows.filter((row) => row.dataset.id !== drag.id);
+	function dragMove(event: PointerEvent) {
+		if (!drag || !list) return;
+		const { id } = drag;
+		const others = [...list.children].filter((row) => row instanceof HTMLElement && row.dataset.id !== id);
 		const to = others.filter((row) => {
 			const box = row.getBoundingClientRect();
 			return event.clientY > box.top + box.height / 2;
@@ -54,10 +69,10 @@
 	}
 </script>
 
-{#snippet row(item)}
+{#snippet row(item: Item)}
 	<li class="entry" class:dragged={drag?.id === item.id} data-id={item.id}>
 		<label class="tick">
-			<input type="checkbox" checked={!!item.done} disabled={store.readOnly} onchange={(event) => store.dispatch({ t: 'done', id: item.id, v: event.target.checked })} />
+			<input type="checkbox" checked={!!item.done} disabled={store.readOnly} onchange={(event) => store.dispatch({ t: 'done', id: item.id, v: event.currentTarget.checked })} />
 			<span class="visually-hidden">{item.v}</span>
 			<span class="box"><Icon name="check" size={18} /></span>
 		</label>
@@ -78,7 +93,7 @@
 				onpointerup={dragEnd}
 				onpointercancel={() => (drag = null)}
 				onkeydown={(event) => {
-					const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+					const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
 					if (!step) return;
 					event.preventDefault();
 					move(item.id, open.findIndex((other) => other.id === item.id) + step);
@@ -126,11 +141,12 @@
 </div>
 
 {#if editing}
+	{@const { id, by } = editing}
 	<Dialog
 		title="Edit item"
 		action="Save"
 		disabled={!editing.v.trim()}
-		onsubmit={() => store.dispatch({ t: 'edit', id: editing.id, v: editing.v.trim(), who: editing.who })}
+		onsubmit={() => editing && store.dispatch({ t: 'edit', id, v: editing.v.trim(), who: editing.who }, tell ? told : null)}
 		onclose={() => (editing = null)}
 	>
 		<label class="stack">Item<input class="field" maxlength="300" bind:value={editing.v} /></label>
@@ -138,17 +154,18 @@
 			Who does it
 			<select class="field" bind:value={editing.who}>
 				<option value={null}>Anyone</option>
-				{#each new Set([me, editing.who, ...room.joined].filter(Boolean)) as user (user)}<option value={user}>{user === me ? 'You' : room.name(user)}</option>{/each}
+				{#each new Set([me, editing.who, ...room.joined].filter((user) => user !== null)) as user (user)}<option value={user}>{user === me ? 'You' : room.name(user)}</option>{/each}
 			</select>
 		</label>
-		<p class="small">Added by {editing.by === me ? 'you' : room.name(editing.by)}</p>
+		{#if told}<Tell {store} message={told} bind:on={tell} />{/if}
+		<p class="small">Added by {by === me ? 'you' : room.name(by)}</p>
 		{#snippet extra(close)}
-			<button type="button" class="btn text delete" onclick={() => { store.dispatch({ t: 'del', id: editing.id }); close(); }}><Icon name="delete" /> Delete</button>
+			<button type="button" class="btn text delete" onclick={() => { store.dispatch({ t: 'del', id }); close(); }}><Icon name="delete" /> Delete</button>
 		{/snippet}
 	</Dialog>
 {/if}
 {#if titling !== null}
-	<Dialog title="Rename the list" action="Save" disabled={!titling.trim()} onsubmit={() => store.dispatch({ t: 'title', v: titling.trim() })} onclose={() => (titling = null)}>
+	<Dialog title="Rename the list" action="Save" disabled={!titling.trim()} onsubmit={() => titling && store.dispatch({ t: 'title', v: titling.trim() })} onclose={() => (titling = null)}>
 		<input class="field" aria-label="Name" maxlength="80" bind:value={titling} />
 	</Dialog>
 {/if}
@@ -194,6 +211,10 @@
 		gap: 0.25rem;
 		min-height: 3.5rem;
 		padding-inline: 0.25rem;
+	}
+	/* Without its handle: done, or in a room where you can only look. */
+	.entry > :global(.avatar:last-child) {
+		margin-inline-end: 0.75rem;
 	}
 	.entry.dragged {
 		background: var(--secondary-container);

@@ -1,25 +1,28 @@
-<script>
+<script lang="ts">
 	import Lobby from '../lib/Lobby.svelte';
-	import * as model from './model.js';
+	import type { Seat, Started } from '../lib/matches.ts';
+	import type { AppProps } from '../lib/types.ts';
+	import * as model from './model.ts';
 
-	let { store, room, me } = $props();
+	let { store, room, me }: AppProps<model.State, model.Op> = $props();
 	const { COLUMNS, ROWS } = model;
-	let hover = $state(null);
-	const height = (board, column) => {
+	let hover = $state<number | null>(null);
+	const height = (board: model.Data['board'], column: number) => {
 		let row = 0;
 		while (row < ROWS && board[row * COLUMNS + column] !== null) row++;
 		return row;
 	};
-	const colorOf = (match, user) => match.d.order.indexOf(user);
+	type Playing = Started<model.Data, model.Options, model.Outcome>;
+	const colorOf = (match: Playing, user: string) => match.d.order.indexOf(user);
 </script>
 
-{#snippet disc(color)}
+{#snippet disc(color: number)}
 	<circle r="42" class="disc c{color}" />
 	<!-- Told apart by shape too, not only by colour. -->
 	{#if color === 0}<circle r="25" class="mark c0" />{:else}<path d="M0-26 26 0 0 26-26 0z" class="mark c1" />{/if}
 {/snippet}
 
-{#snippet badge(match, user)}
+{#snippet badge(match: Playing, user: string)}
 	<svg viewBox="-46 -46 92 92" width="28" height="28" aria-hidden="true">{@render disc(colorOf(match, user))}</svg>
 {/snippet}
 
@@ -28,7 +31,7 @@
 	<p class="small">Chance decides who begins. If someone hasn't played for 3 days, the other can claim the win.</p>
 {/snippet}
 
-{#snippet board(match, { act, turn })}
+{#snippet board(match: Playing, { act, turn }: Seat<model.Move>)}
 	{@const { d, res } = match}
 	{@const mine = colorOf(match, me)}
 	<div class="board" class:over={res}>
@@ -64,7 +67,7 @@
 						onclick={() => act({ c: column })}
 						onpointerenter={(event) => event.pointerType === 'mouse' && (hover = column)}
 						onpointerleave={() => (hover = null)}
-						onfocus={(event) => event.target.matches(':focus-visible') && (hover = column)}
+						onfocus={(event) => event.currentTarget.matches(':focus-visible') && (hover = column)}
 						onblur={() => (hover = null)}
 					></button>
 				{/each}

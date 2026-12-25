@@ -1,5 +1,5 @@
 // Brings the home page's download section up to date with the app's GitHub releases, so a new
-// release shows without building the site again. The page as built (src/lib/release.js) is what
+// release shows without building the site again. The page as built (src/lib/release.ts) is what
 // shows without JavaScript, or while GitHub can't be reached. As there, each file comes from the
 // newest release that has it: a release goes out with whatever passed the release workflow's
 // checks, so a build it lacks stays on the release before, labelled with its version. Each
@@ -54,18 +54,22 @@
 		const newest = releases[0];
 		if (!newest) return;
 		/** The newest release with a file matching the pattern, and that file. */
-		const find = (/** @type {string} */ pattern) => {
+		const find = (/** @type {string | undefined} */ pattern) => {
+			if (!pattern) return undefined;
 			const regex = new RegExp(pattern);
 			for (const release of releases) {
 				const file = release.files.find((file) => regex.test(file.name));
 				if (file) return { release, file };
 			}
+			return undefined;
 		};
-		for (const link of document.querySelectorAll('a[data-file]')) {
+		/** @returns {NodeListOf<HTMLAnchorElement>} */
+		const links = (/** @type {string} */ selector) => document.querySelectorAll(selector);
+		for (const link of links('a[data-file]')) {
 			const found = find(link.dataset.file);
 			if (found) link.href = found.file.browser_download_url;
 		}
-		for (const label of document.querySelectorAll('a[data-version-of]')) {
+		for (const label of links('a[data-version-of]')) {
 			const found = find(label.dataset.versionOf);
 			if (!found) continue;
 			label.textContent = `Version ${found.release.version}`;
@@ -75,10 +79,10 @@
 		for (const version of document.querySelectorAll('[data-release="version"]')) {
 			version.textContent = newest.version;
 		}
-		for (const link of document.querySelectorAll('a[data-release="notes"]')) link.href = newest.url;
+		for (const link of links('a[data-release="notes"]')) link.href = newest.url;
 		const checksums = newest.files.find((file) => file.name === 'SHA256SUMS');
 		if (checksums) {
-			for (const link of document.querySelectorAll('a[data-release="checksums"]')) {
+			for (const link of links('a[data-release="checksums"]')) {
 				link.href = checksums.browser_download_url;
 			}
 		}

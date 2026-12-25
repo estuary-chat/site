@@ -1,29 +1,32 @@
-<script>
+<script lang="ts">
 	import Dialog from '../lib/Dialog.svelte';
 	import Icon from '../lib/Icon.svelte';
+	import Share from '../lib/Share.svelte';
+	import { message } from '../lib/message.ts';
 	import Grid from './Grid.svelte';
 	import NewPoll from './NewPoll.svelte';
-	import { best, slotStart } from './model.js';
-	import { range } from './times.js';
+	import type { AppProps } from '../lib/types.ts';
+	import { best, slotStart, type Op, type Poll, type State } from './model.ts';
+	import { range, zone } from './times.ts';
 
-	let { store, room, me } = $props();
+	let { store, room, me }: AppProps<State, Op> = $props();
 	const polls = $derived(store.view.polls);
 	// svelte-ignore state_referenced_locally
-	let openId = $state(polls.length === 1 ? polls[0].id : null);
+	let openId = $state<string | null>(polls.length === 1 ? polls[0].id : null);
 	const poll = $derived(polls.find((item) => item.id === openId));
 	let creating = $state(false);
 	let removing = $state(false);
-	let tab = $state('mine');
+	let tab = $state<'mine' | 'all'>('mine');
 
 	const answered = $derived(poll ? Object.keys(poll.ans) : []);
 	const times = $derived(poll ? best(poll) : []);
-	const span = (item, at, n) => range(slotStart(item, at), slotStart(item, at) + n * item.step);
-	const names = (users) => users.map((user) => (user === me ? 'you' : room.name(user))).join(', ');
-	const open = (id) => {
+	const span = (item: Poll, at: number, n: number) => range(slotStart(item, at), slotStart(item, at) + n * item.step);
+	const names = (users: string[]) => users.map((user) => (user === me ? 'you' : room.name(user))).join(', ');
+	const open = (id: string) => {
 		openId = id;
 		tab = polls.find((item) => item.id === id)?.ans[me] ? 'all' : 'mine';
 	};
-	const isPick = (time) => poll.pick?.[0] === time.at && poll.pick?.[1] === time.n;
+	const isPick = (time: { at: number; n: number }) => poll?.pick?.[0] === time.at && poll.pick[1] === time.n;
 </script>
 
 <div class="page">
@@ -62,11 +65,15 @@
 		</header>
 
 		{#if poll.pick}
+			{@const when = span(poll, ...poll.pick)}
 			<div class="card picked">
 				<Icon name="event_available" size={28} />
-				<p class="grow"><b>{span(poll, ...poll.pick)}</b><br />Chosen by {poll.by === me ? 'you' : room.name(poll.by)}</p>
+				<p class="grow"><b>{when}</b><br />Chosen by {poll.by === me ? 'you' : room.name(poll.by)}</p>
 				{#if poll.by === me}<button class="btn text" onclick={() => store.dispatch({ t: 'pick', id: poll.id, at: null })}>Undo</button>{/if}
 			</div>
+			{#key poll.pick.join()}<Share {store} message={() => message(`“${poll.title}” is on ${when} (${zone()} time).`)} />{/key}
+		{:else if poll.by === me}
+			{#key poll.id}<Share {store} label="Ask in the chat" message={() => message(`When can you make it to “${poll.title}”? Mark your times in the “Find a time” widget here.`)} />{/key}
 		{/if}
 
 		<div class="seg">

@@ -5,21 +5,26 @@
   "description": "Estuary's website (estuary.devs.surf): what Estuary is, and its privacy policy. Static: SvelteKit with adapter-static, no JavaScript in the pages.",
   "type": "module",
   "imports": {
-    "#lib/*": "./src/lib/*"
+    "#lib/*": "./src/lib/*",
+    "#widgets/*": "./widgets/*"
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build && vite build --config vite.widgets.config.js",
+    "build": "vite build && vite build --config vite.widgets.config.ts",
     "preview": "vite preview",
-    "test": "node --test widgets/tests/*.test.js"
+    "check": "svelte-kit sync && svelte-check --fail-on-warnings",
+    "test": "npm run check && node --test widgets/tests/*.test.ts"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "4.0.1",
     "@sveltejs/kit": "3.5.0",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@types/node": "26.6.12",
     "chess.js": "1.4.0",
     "matrix-widget-api": "1.20.0",
     "svelte": "5.60.2",
+    "svelte-check": "4.8.2",
+    "typescript": "6.0.3",
     "vite": "8.4.1"
   }
 }
