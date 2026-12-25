@@ -321,6 +321,7 @@ body {
 	background: var(--surface-container-highest);
 	color: var(--on-surface-variant);
 	font-weight: 700;
+	white-space: nowrap;
 	transition:
 		border-radius 0.25s var(--spring),
 		background-color 0.2s;

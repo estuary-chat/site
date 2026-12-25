@@ -16,6 +16,8 @@
     "test": "npm run check && node --test widgets/tests/*.test.ts"
   },
   "devDependencies": {
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1",
     "@sveltejs/adapter-static": "4.0.1",
     "@sveltejs/kit": "3.5.0",
     "@sveltejs/vite-plugin-svelte": "7.3.3",

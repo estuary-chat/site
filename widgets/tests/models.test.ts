@@ -9,6 +9,7 @@ import * as chess from '../src/chess/model.ts';
 import * as connect4 from '../src/connect4/model.ts';
 import * as countdown from '../src/countdown/model.ts';
 import * as expenses from '../src/expenses/model.ts';
+import { draw } from '../src/lib/chance.ts';
 import icons from '../src/lib/icons.ts';
 import type { Match } from '../src/lib/matches.ts';
 import { listed, message } from '../src/lib/message.ts';
@@ -16,6 +17,9 @@ import { COLORS, ROLES, parseColors } from '../src/lib/theme.ts';
 import type { Meta, Model, Raw } from '../src/lib/types.ts';
 import * as ludo from '../src/ludo/model.ts';
 import * as random from '../src/random/model.ts';
+import * as signup from '../src/signup/model.ts';
+import * as snakes from '../src/snakes/model.ts';
+import * as tambola from '../src/tambola/model.ts';
 
 const A = '@a:x';
 const B = '@b:x';
@@ -301,9 +305,9 @@ test('random: drawn from the event, no repeats, and no taking a pick back', () =
 		assert.ok(!room.do(A, { ...people, ...wrong }), JSON.stringify(wrong));
 	// Every number comes up, about as often as the others.
 	const counts = Array<number>(6).fill(0);
-	for (let i = 0; i < 6000; i++) counts[random.draw(`$${i}`, 6, 1)[0]]++;
+	for (let i = 0; i < 6000; i++) counts[draw(`$${i}`, 6, 1)[0]]++;
 	assert.ok(counts.every((count) => count > 850 && count < 1150), counts.join());
-	assert.deepEqual(random.draw('$x', 50, 50).sort((a, b) => a - b), Array.from({ length: 50 }, (_, i) => i));
+	assert.deepEqual(draw('$x', 50, 50).sort((a, b) => a - b), Array.from({ length: 50 }, (_, i) => i));
 	assert.ok(room.do(A, { t: 'pick', id: uid(2), kind: 'number', lo: -3, hi: 3, n: 7 }));
 	assert.deepEqual(room.state.picks[0].out.map(Number).sort((a, b) => a - b), [-3, -2, -1, 0, 1, 2, 3]);
 	for (let n = 10; n < 40; n++) assert.ok(room.do(B, { ...people, id: uid(n) }));
@@ -330,4 +334,150 @@ test('countdown: days, years, exact times, and who may change one', () => {
 	assert.ok(room.do(C, put(1, { at: now }), { moderator: true }));
 	assert.equal(room.state.items[0].by, A, 'still theirs');
 	assert.ok(room.do(A, { t: 'del', id: uid(1) }));
+});
+
+test('snakes and ladders: every kind of game ends, on the last square', () => {
+	const kinds: Partial<snakes.Options>[] = [{}, { board: 'surprise' }, { board: 'surprise', exact: false, again: false }];
+	kinds.forEach((o, kind) => {
+		const room = play(snakes);
+		const people = ['@a:x', '@b:x', '@c:x', '@d:x'];
+		const id = uid(1);
+		assert.ok(room.do(people[0], { t: 'new', id, o }));
+		people.slice(1).forEach((user) => assert.ok(room.do(user, { t: 'join', id })));
+		assert.ok(room.do(people[0], { t: 'start', id }, { id: `$start${kind}` }));
+		const ends = begun(room.state).d.jumps.flat();
+		assert.equal(new Set(ends).size, ends.length, 'no two snakes or ladders touch');
+		assert.ok(ends.every((square) => square >= 1 && square <= 100));
+		assert.ok(room.do(people[3], { t: 'quit', id }));
+		for (let steps = 0; begun(room.state).st === 'on'; steps++) {
+			const { d, pl, n } = begun(room.state);
+			assert.notEqual(d.turn, 3, 'who left has no turn');
+			assert.ok(!room.do(pl[d.turn], { t: 'act', id, n, roll: true }, { id: null }), 'not before it is sent');
+			assert.ok(!room.do(pl[(d.turn + 1) % 3], { t: 'act', id, n, roll: true }), 'not their turn');
+			assert.ok(room.do(pl[d.turn], { t: 'act', id, n, roll: true }, { id: `$${kind}-${steps}` }));
+			const { last } = begun(room.state).d;
+			assert.ok(last && last.to <= 100 && last.via - last.from <= last.die);
+			assert.ok(steps < 3000);
+		}
+		const { d, res, pl } = begun(room.state);
+		assert.equal(d.at[pl.indexOf(String(res?.win))], 100);
+	});
+	assert.ok(!play(snakes).do(A, { t: 'new', id: uid(1), o: { board: 'flat' } }));
+});
+
+test('snakes and ladders: climbing, sliding, and the exact number', () => {
+	const room = play(snakes);
+	room.do(A, { t: 'new', id: uid(1) });
+	room.do(B, { t: 'join', id: uid(1) });
+	room.do(A, { t: 'start', id: uid(1) });
+	const match = begun(room.state);
+	/** From `at`, with a roll of `die`. */
+	const roll = (at: number, die: number, exact = true) => {
+		match.o.exact = exact;
+		match.res = null;
+		Object.assign(match.d, { turn: 0, at: [at, 50] });
+		for (let i = 0; ; i++) if (draw(`$r${i}`, 1, 1) && snakesDie(`$r${i}`) === die) return snakes.game.act(match, { roll: true }, { sender: A, id: `$r${i}`, ts: 0, moderator: false }), match.d.at[0];
+	};
+	const snakesDie = (event: string) => {
+		const probe = structuredClone(match);
+		Object.assign(probe.d, { turn: 0, at: [30, 50] });
+		snakes.game.act(probe, { roll: true }, { sender: A, id: event, ts: 0, moderator: false });
+		return probe.d.last?.die;
+	};
+	assert.equal(roll(3, 1), 14, 'up a ladder');
+	assert.equal(roll(14, 2), 6, 'down a snake');
+	assert.equal(roll(97, 5), 97, 'too many');
+	assert.equal(roll(97, 3), 100);
+	assert.deepEqual(match.res, { win: A });
+	assert.equal(roll(97, 5, false), 100, 'any number that reaches it');
+	assert.equal(roll(30, 6), 44);
+	assert.equal(match.d.turn, 0, 'again');
+	roll(30, 5);
+	assert.equal(match.d.turn, 1);
+});
+
+test('tambola: tickets are proper ones', () => {
+	for (let i = 0; i < 500; i++) {
+		const rows = tambola.ticket(`$${i}`);
+		const numbers = rows.flat().filter((number) => number !== null);
+		assert.equal(new Set(numbers).size, 15);
+		assert.ok(rows.every((row) => row.filter((number) => number !== null).length === 5));
+		for (let column = 0; column < 9; column++) {
+			const down = rows.map((row) => row[column]).filter((number) => number !== null);
+			assert.ok(down.length >= 1 && down.every((number, at) => Math.min(8, Math.floor(number / 10)) === column && (at === 0 || number > down[at - 1])), JSON.stringify(rows));
+		}
+	}
+	assert.deepEqual(tambola.ticket('$same'), tambola.ticket('$same'));
+});
+
+test('tambola: calling, claiming, sharing a prize', () => {
+	const room = play(tambola);
+	const id = uid(1);
+	const game = () => room.state.games[0];
+	let ts = 0;
+	const call = (user: string, meta: Partial<Meta> = {}) => room.do(user, { t: 'call', id, n: game().called.length }, { ts: (ts += 2000), ...meta });
+	assert.ok(!room.do(A, { t: 'new', id, o: { prizes: ['second'] } }), 'a second full house without a first');
+	assert.ok(!room.do(A, { t: 'new', id, o: { prizes: [] } }));
+	assert.ok(room.do(A, { t: 'new', id, o: { prizes: ['full', 'five', 'top', 'second'] } }, { ts }));
+	assert.ok(!room.do(B, { t: 'new', id: uid(2), o: {} }), 'one at a time');
+	assert.ok(!call(A), 'alone');
+	for (const user of [B, C]) assert.ok(room.do(user, { t: 'join', id }));
+	assert.ok(!call(B), 'not the host');
+	assert.ok(!call(A, { id: null }), 'not before it is sent');
+	assert.ok(call(A));
+	assert.ok(!call(A, { ts: ts + 500 }), 'too fast');
+	assert.ok(!room.do('@late:x', { t: 'join', id }), 'after the first number');
+	assert.ok(!room.do(A, { t: 'claim', id, p: 'five' }), 'too early');
+	assert.ok(call(B, { ts: (ts += tambola.AWAY + 1) }), 'the host has been away');
+	// The same ticket twice, so two people have it all at once.
+	game().pl[2].seed = game().pl[1].seed;
+	while (game().st === 'on') {
+		for (const prize of game().o.prizes)
+			for (const player of game().pl) {
+				const may = tambola.mayClaim(game(), prize, player);
+				assert.equal(room.do(player.user, { t: 'claim', id, p: prize }), may);
+				assert.ok(!room.do(player.user, { t: 'claim', id, p: prize }), 'twice');
+			}
+		if (game().st === 'on') assert.ok(call(A));
+	}
+	const { won, called } = game();
+	assert.equal(new Set(called).size, called.length);
+	assert.ok([won.full, won.five, won.top].some((prize) => prize?.users.join() === [B, C].join()), 'shared');
+	assert.ok(won.full && won.second && won.second.at > won.full.at && !won.second.users.some((user) => won.full?.users.includes(user)));
+	assert.ok(!room.do('@late:x', { t: 'claim', id, p: 'full' }));
+	assert.ok(!call(A), 'over');
+	assert.ok(room.do(B, { t: 'new', id: uid(2), o: { each: 3, caller: 'anyone' } }));
+	assert.ok(!room.do(A, { t: 'del', id: uid(2) }));
+	assert.ok(room.do(B, { t: 'del', id: uid(2) }));
+});
+
+test('sign-up sheet: places, limits, and who may change what', () => {
+	const room = play(signup);
+	const settings = { title: 'Dinner', about: '', one: false, open: true };
+	const slot = (n: number) => room.state.slots.find((other) => other.id === uid(n));
+	assert.ok(room.do(A, { t: 'set', ...settings }));
+	assert.ok(!room.do(B, { t: 'set', ...settings, title: 'Mine now' }));
+	assert.ok(room.do(A, { t: 'add', slots: [{ id: uid(1), v: 'Snacks', n: 1 }, { id: uid(2), v: 'Music', n: null }] }));
+	assert.ok(!room.do(A, { t: 'add', slots: [{ id: uid(3), v: 'Fine', n: 1 }, { id: uid(1), v: 'Again', n: 1 }] }), 'all or nothing');
+	assert.equal(slot(3), undefined);
+	for (const wrong of [{ v: '', n: 1 }, { v: 'x', n: 0 }, { v: 'x', n: 100 }, { v: 'x' }, { v: 7, n: 1 }]) assert.ok(!room.do(A, { t: 'add', slots: [{ id: uid(9), ...wrong }] }), JSON.stringify(wrong));
+	assert.ok(room.do(B, { t: 'in', id: uid(1), note: 'Samosas' }));
+	assert.ok(!room.do(C, { t: 'in', id: uid(1), note: '' }), 'full');
+	assert.ok(room.do(B, { t: 'in', id: uid(1), note: 'Kachori' }), 'changing the note');
+	assert.deepEqual(slot(1)?.who, [{ user: B, note: 'Kachori' }]);
+	assert.ok(!room.do(C, { t: 'out', id: uid(1), user: B }), 'someone else');
+	assert.ok(!room.do(B, { t: 'edit', id: uid(1), v: 'Starters', n: 2 }), "someone else's");
+	assert.ok(room.do(A, { t: 'edit', id: uid(1), v: 'Starters', n: 2 }));
+	assert.ok(room.do(C, { t: 'in', id: uid(1), note: '' }));
+	assert.ok(!room.do(A, { t: 'edit', id: uid(1), v: 'Starters', n: 1 }), 'fewer than are in');
+	assert.equal(signup.missing(room.state), 0);
+	assert.ok(room.do(A, { t: 'set', ...settings, one: true, open: false }));
+	assert.ok(!room.do(B, { t: 'in', id: uid(2), note: '' }), 'one each');
+	assert.ok(!room.do(B, { t: 'add', slots: [{ id: uid(4), v: 'Mine', n: 1 }] }), 'closed to others');
+	assert.ok(room.do(A, { t: 'out', id: uid(1), user: B }), 'whoever runs it');
+	assert.ok(room.do(B, { t: 'in', id: uid(2), note: '' }));
+	assert.equal(signup.missing(room.state), 1);
+	assert.ok(!room.do(B, { t: 'clear' }));
+	assert.ok(room.do(C, { t: 'clear' }, { moderator: true }));
+	assert.deepEqual(room.state, signup.initial());
 });

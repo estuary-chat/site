@@ -8,7 +8,7 @@ const script: DemoScript<model.State, model.Op> = {
 		const id = newId();
 		play(ME, { t: 'new', id });
 		for (const user of [ANANYA, KABIR, ZOYA]) play(user, { t: 'join', id });
-		play(ME, { t: 'start', id });
+		play(ME, { t: 'start', id }, 0);
 	},
 	reply: players(model, ({ d }): model.Move[] => (d.die === null ? [{ roll: true }] : model.movable(d, d.turn, d.die).map((token) => ({ token }))), 4)
 };

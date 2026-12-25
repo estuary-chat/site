@@ -44,6 +44,9 @@ estuary.devs.surf {
 	# frame-ancestors). They run scripts but reach nothing: all they do goes through the client.
 	@widget path /widget/* /widgets/*
 	header @widget Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
+	# But for the shared playlist, which asks YouTube for a song's name when someone adds it.
+	@playlist path /widget/playlist /widgets/playlist /widget/playlist.html /widgets/playlist.html
+	header @playlist Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src https://www.youtube.com; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
 	# Hashed file names: they never change.
 	@immutable path /_app/immutable/* /widget/assets/*
 	header @immutable Cache-Control "public, max-age=31536000, immutable"

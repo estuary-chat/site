@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js';
 import { among, must } from '../lib/check.ts';
-import { chance, matches, type Game, type GameOp, type Games, type Result, type Started } from '../lib/matches.ts';
+import { chance } from '../lib/chance.ts';
+import { matches, type Game, type GameOp, type Games, type Result, type Started } from '../lib/matches.ts';
 
 const DAY = 86_400_000;
 

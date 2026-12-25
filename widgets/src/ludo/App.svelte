@@ -1,96 +1,64 @@
 <script lang="ts">
 	import Lobby from '../lib/Lobby.svelte';
+	import Table from '../lib/Table.svelte';
 	import Board from './Board.svelte';
-	import Die from './Die.svelte';
 	import type { Seat, Started } from '../lib/matches.ts';
 	import type { AppProps } from '../lib/types.ts';
-	import { COLORS } from './colors.ts';
 	import * as model from './model.ts';
 
 	let { store, room, me }: AppProps<model.State, model.Op> = $props();
 	type Playing = Started<model.Data, model.Options, model.Outcome>;
 
-	const colorOf = (match: Playing, seat: number) => COLORS[match.d.seat[seat]];
 	const who = (match: Playing, seat: number) => (match.pl[seat] === me ? 'You' : room.name(match.pl[seat]));
+	/** Each player next to their own corner. The arms go around from the top right. */
+	const spots = ({ d }: Playing) => (d.arms === 4 ? [3, 0, null, null, 2, 1] : [5, 0, 4, 1, 3, 2]).map((arm) => (arm !== null && d.seat.includes(arm) ? d.seat.indexOf(arm) : null));
+	const note = ({ d }: Playing, seat: number) => (d.out.includes(seat) ? 'left' : `${d.tok[seat].filter((place) => place === model.homeOf(d.arms)).length}/4 home`);
 
 	function told(match: Playing) {
-		const { last } = match.d;
-		if (!last) return 'Roll a six to bring a token out.';
+		const { last, die, turn } = match.d;
+		if (match.st === 'on' && match.pl[turn] === me) {
+			if (die !== null) return `You rolled ${die}. Choose a token.`;
+			if (last?.seat !== turn) return `${last ? `${done(match, last)} ` : ''}Tap your die.`;
+			return `${done(match, last)} Roll again.`;
+		}
+		return last ? done(match, last) : 'A six brings a token out.';
+	}
+	function done(match: Playing, last: NonNullable<model.Data['last']>) {
 		const name = who(match, last.seat);
-		if (last.hit.length) return `${name} rolled ${last.die} and sent ${who(match, last.hit[0][0]) === 'You' ? 'you' : who(match, last.hit[0][0])} back!`;
+		if (last.hit.length) {
+			const victim = who(match, last.hit[0][0]);
+			return `${name} rolled ${last.die} and sent ${victim === 'You' ? 'you' : victim} back!`;
+		}
 		if (last.token === null && match.d.die === null) return `${name} rolled ${last.die}: no move.`;
 		if (last.to === model.homeOf(match.d.arms)) return `${name} rolled ${last.die} and brought a token home.`;
 		return `${name} rolled ${last.die}.`;
 	}
 </script>
 
-{#snippet badge(match: Playing, user: string)}
-	{@const seat = match.pl.indexOf(user)}
-	{@const [fill, ink, shape] = colorOf(match, seat)}
-	{@const home = match.d.tok[seat].filter((place) => place === model.homeOf(match.d.arms)).length}
-	<svg viewBox="-12 -12 24 24" width="30" height="30" role="img" aria-label="{home} of 4 home">
-		<circle r="11" {fill} />
-		<path d={shape} fill={ink} />
-	</svg>
-	<span class="count" class:out={match.d.out.includes(seat)}>{match.d.out.includes(seat) ? 'left' : `${home}/4`}</span>
-{/snippet}
-
 {#snippet rules()}
-	<p>Bring all four of your tokens around the board and home. A six brings a token out of the yard. Land on someone's token to send it back, except on the coloured starts and the stars, which are safe.</p>
+	<p>Tap your die to roll it. Bring all four of your tokens around the board and home. A six brings a token out of the yard. Land on someone's token to send it back, except on the coloured starts and the stars, which are safe.</p>
 	<p>A six, sending someone back or bringing a token home gives you another turn. A third six in a row loses it. Home needs the exact number.</p>
 	<p class="small">2 to 4 play on the classic board, 5 or 6 on one with six arms. The die comes from the ID the server gives each roll, so nobody can choose it, and everyone's app checks it. If someone's been away for 12 hours, any player can skip their turn.</p>
 {/snippet}
 
+{#snippet status(match: Playing)}{told(match)}{/snippet}
+
 {#snippet board(match: Playing, { act, turn }: Seat<model.Move>)}
 	{@const { d } = match}
-	{@const seat = match.pl.indexOf(me)}
-	<div class="table">
-		<Board {match} seat={turn ? seat : null} choose={(token) => act({ token })} />
-		<div class="roll">
-			<Die value={d.die ?? d.last?.die ?? 6} key={match.n} rolling={store.saving && turn && d.die === null} color={colorOf(match, d.last && d.die === null && !turn ? d.last.seat : d.turn)} />
-			<p class="grow" aria-live="polite">{told(match)}</p>
-			{#if turn}
-				{#if d.die === null}
-					<button class="btn filled" disabled={store.saving} onclick={() => act({ roll: true })}>Roll</button>
-				{:else}
-					<b>Choose a token</b>
-				{/if}
-			{/if}
-		</div>
-	</div>
+	<Table
+		spots={spots(match)}
+		name={(seat) => who(match, seat)}
+		note={(seat) => note(match, seat)}
+		color={(seat) => d.seat[seat]}
+		turn={match.st === 'on' ? d.turn : null}
+		last={d.last}
+		die={d.die}
+		n={match.n}
+		rolling={store.saving && turn && d.die === null}
+		roll={turn ? () => act({ roll: true }) : undefined}
+	>
+		<Board {match} seat={turn ? match.pl.indexOf(me) : null} choose={(token) => act({ token })} />
+	</Table>
 {/snippet}
 
-<Lobby {store} {room} {me} {model} title="Ludo" icon="casino" lateLabel="Skip their turn" {rules} {board} {badge} />
-
-<style>
-	svg {
-		display: block;
-		flex: none;
-	}
-	.count {
-		order: 1;
-		color: var(--on-surface-variant);
-		font-size: 0.8125rem;
-		font-variant-numeric: tabular-nums;
-	}
-	.table {
-		display: grid;
-		gap: 0.75rem;
-	}
-	.roll {
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-		min-height: 5rem;
-		padding: 0.75rem 1rem;
-		border-radius: var(--radius-l);
-		background: var(--surface-container-low);
-	}
-	.grow {
-		flex: 1;
-	}
-	.roll .btn {
-		min-width: 6rem;
-		min-height: 3.25rem;
-	}
-</style>
+<Lobby {store} {room} {me} {model} title="Ludo" icon="casino" lateLabel="Skip their turn" seated {rules} {status} {board} />

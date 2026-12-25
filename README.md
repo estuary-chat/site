@@ -9,8 +9,8 @@ stored and Caddy keeps no access log.
 The app itself is in [estuary-chat/app](https://github.com/estuary-chat/app).
 
 The site's dependencies are MIT-licensed: `@sveltejs/kit`, `@sveltejs/adapter-static`,
-`@sveltejs/vite-plugin-svelte`, `svelte` and `vite`. The widgets add `matrix-widget-api` and
-`chess.js` (Room widgets, below). `typescript` (Apache-2.0), `svelte-check` and `@types/node` (MIT)
+`@sveltejs/vite-plugin-svelte`, `svelte` and `vite`. The widgets add `matrix-widget-api`,
+`chess.js`, `@noble/curves` and `@noble/hashes` (Room widgets, below). `typescript` (Apache-2.0), `svelte-check` and `@types/node` (MIT)
 only check the types. All are pinned exactly in `package.json`.
 
 ## Look
@@ -26,8 +26,8 @@ in `src/routes/+page.svelte`).
 Quicksand is the app's own file (`src/lib/fonts/quicksand.ttf`, unmodified, one variable font for
 weights 300–700) under the SIL Open Font License 1.1 (`src/lib/fonts/OFL.txt`). It's served from
 the site itself, which the Content-Security-Policy allows with `font-src 'self'` (in
-`deploy/Caddyfile`). The one request to another site is the home page's look at the app's
-releases on GitHub (Downloads, below).
+`deploy/Caddyfile`). The only requests to other sites are the home page's look at the app's
+releases on GitHub (Downloads, below) and the playlist widget's question to YouTube (Room widgets).
 
 `static/og-image.png` (link previews) and `static/apple-touch-icon.png` are the Play listing's
 feature graphic and icon.
@@ -69,8 +69,10 @@ for any page with a server `load`; nothing reads it.
 ## Room widgets
 
 `https://estuary.devs.surf/widgets/<name>`: small apps for Matrix rooms ("extensions" in Estuary),
-in `widgets/`: `availability` (when can everyone make it), `checklist`, `expenses`, `countdown`,
-`random` (picks people, from a list or a number), `chess`, `connect4` and `ludo` (2 to 6 players).
+in `widgets/`: `availability` (when can everyone make it), `checklist`, `signup` (who brings what, who
+takes which time), `qna` (questions and answers), `expenses`, `playlist` (songs on YouTube),
+`countdown`, `random` (picks people, from a list or a number), and the games `chess`, `connect4`,
+`ludo`, `snakes`, `tambola`, `rummy` and `poker`.
 They work in any client with the widget API (`matrix-widget-api`) and MSC3869 relations: Estuary,
 Element Web and Desktop.
 
@@ -109,11 +111,33 @@ without it, or in a room where the user may not write, those buttons aren't ther
 to copy. Nobody can change someone else's, moderators included. Everyone in the room can read them, and
 they stay in the room's history once removed.
 
+**Who may do what:** admins are those who may delete others' messages in the room. In `qna` they
+say who may ask and who may answer (everyone, everyone once it's approved, or only they), and name
+helpers who can answer and approve too. The widget keeps what's waiting from the others, but it's in the
+room's data, where someone who looks at the raw events can read it.
+
+**Hidden cards:** everyone in a room can read everything a widget keeps there, so the cards can't
+just be in it. Each player's app has a secret, kept on the device (`lib/local.ts`) they joined the game
+with, and that's where they have to play it. `Game.promise` takes a hash of it on joining.
+- `poker` shuffles together (`lib/deck.ts`, "mental poker"): every app shuffles the deck and locks each
+  card, and a card opens only with everyone's keys. Nobody can look or fix the deck, but everyone's app has
+  to be open. The apps do that by themselves, with moves outside the turns (`also` in `lib/matches.ts`).
+- `rummy` can be played over days: a card follows from the player's secret and the ID of the event they
+  drew it with, and once someone declares, all secrets for that deal are shown and every hand is checked.
+  Since no app knows the others' cards, the same card can turn up more often than two packs have it.
+
+The same limit as for Ludo's die holds (below): a homeserver's admin could influence event IDs.
+
+**The playlist** keeps links to YouTube and opens them there; "Play all" is YouTube's own address for
+several videos in a row (undocumented, at most 50). When someone adds a song, their browser asks
+YouTube for its name (`playlist/youtube.ts`), so its page alone has `connect-src
+https://www.youtube.com` in `deploy/Caddyfile`. Nothing is asked when others open it.
+
 **Trust:** anyone in a room can send events by hand, so each widget's `model.ts` checks every
 change and ignores what isn't allowed, the same way on everyone's device. Snapshots count only when
 the state event names them, which needs the power to change the room's state. Known limits: someone
-can delete (redact) their own past moves, and homeserver admins could influence Ludo's die and the
-random picks, which come from the event ID.
+can delete (redact) their own past moves, and homeserver admins could influence dice,
+deals and random picks, which come from the event ID.
 
 **Colours:** the site's, in light or dark as the client says. The widget API has no colours, so a
 client can fill in `$chat.estuary.client_colors` with its Material 3 scheme, and send it again as
@@ -125,7 +149,8 @@ trying it; for a game, `lib/matches.ts` and `lib/Lobby.svelte` do the table of m
 `widgets/widget/`, an entry in `widgets/catalog.ts`, and tests for its model. `npm test` fails while
 one of the first three is missing or their titles differ.
 
-They're Svelte, built by `vite.widgets.config.ts` into `build/widget/`. `chess.js` is BSD-2-Clause;
+They're Svelte, built by `vite.widgets.config.ts` into `build/widget/`. `chess.js` is BSD-2-Clause,
+`@noble/curves` and `@noble/hashes` are MIT;
 `matrix-widget-api` and the Material Symbols in `widgets/src/lib/icons.ts` are Apache-2.0.
 
 ## Types

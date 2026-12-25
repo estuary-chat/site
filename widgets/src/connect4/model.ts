@@ -1,5 +1,6 @@
 import { must, whole } from '../lib/check.ts';
-import { chance, matches, type Game, type GameOp, type Games, type Result, type Started } from '../lib/matches.ts';
+import { chance } from '../lib/chance.ts';
+import { matches, type Game, type GameOp, type Games, type Result, type Started } from '../lib/matches.ts';
 
 export const COLUMNS = 7;
 export const ROWS = 6;

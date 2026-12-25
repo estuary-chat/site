@@ -71,12 +71,15 @@ export function demoHost<State, Op extends object>({ begin, reply }: DemoScript<
 
 	let answering = false;
 	async function answer() {
-		if (answering || !reply?.(data)) return;
+		const first = answering ? undefined : reply?.(data);
+		if (!first) return;
 		answering = true;
-		await pause(700 + Math.random() * 600);
+		// What their app does by itself takes no thinking.
+		const byItself = 't' in first[1] && first[1].t === 'also';
+		await pause(byItself ? 30 : 700 + Math.random() * 600);
 		answering = false;
 		// Asked again: things may have changed meanwhile.
-		const next = reply(data);
+		const next = byItself ? first : reply?.(data);
 		if (!next) return;
 		const event = change(...next);
 		onEvent.forEach((listener) => listener(event));

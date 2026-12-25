@@ -1,5 +1,5 @@
 import { among, id, listOf, must, person, text, whole } from '../lib/check.ts';
-import { chance } from '../lib/matches.ts';
+import { draw } from '../lib/chance.ts';
 import type { Meta, Raw } from '../lib/types.ts';
 
 /*
@@ -29,13 +29,6 @@ export type Choice = { q: string; n: number } & ({ kind: 'people' | 'list'; from
 export type Op = ({ t: 'pick'; id: string } & Choice) | { t: 'del'; id: string };
 
 export const initial = (): State => ({ picks: [] });
-
-/** `n` different numbers below `count`, in the order they come up. */
-export function draw(seed: string, count: number, n: number) {
-	const drawn = new Set<number>();
-	for (let i = 0; drawn.size < n; i++) drawn.add(chance(`${seed} ${i}`, count));
-	return [...drawn];
-}
 
 export function reduce(state: State, op: Raw, { sender, id: event, ts, moderator }: Meta) {
 	if (op.t === 'del') {

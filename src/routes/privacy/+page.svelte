@@ -5,7 +5,7 @@
 
 <article>
 	<h1>Privacy policy</h1>
-	<p class="date">Effective 23 December 2026</p>
+	<p class="date">Effective 25 December 2026</p>
 
 	<p>
 		Estuary is an Android app for Matrix and WhatsApp. In short: <strong>we collect nothing.</strong>
@@ -81,6 +81,12 @@
 		<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement"
 			>GitHub's privacy statement</a
 		>. The downloads come from GitHub too, or from Google Play if you follow the link there.
+	</p>
+	<p>
+		The room widgets on this website keep what you do in the chat room itself and ask no one else for
+		anything, with one exception: when you add a song to a shared playlist, your browser asks YouTube
+		for its name, so YouTube sees your IP address, under
+		<a href="https://policies.google.com/privacy">Google's privacy policy</a>.
 	</p>
 
 	<h2>Changes and contact</h2>

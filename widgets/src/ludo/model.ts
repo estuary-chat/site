@@ -1,5 +1,6 @@
 import { must, whole } from '../lib/check.ts';
-import { chance, matches, type Game, type GameOp, type Games, type Result, type Started } from '../lib/matches.ts';
+import { chance } from '../lib/chance.ts';
+import { matches, type Game, type GameOp, type Games, type Result, type Started } from '../lib/matches.ts';
 
 /*
  * Ludo for 2 to 6: a board with 4 arms, or 6 for 5 or 6 players. Each arm has 13 squares of the

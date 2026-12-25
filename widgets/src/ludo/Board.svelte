@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Started } from '../lib/matches.ts';
-	import { COLORS } from './colors.ts';
+	import { COLORS } from '../lib/seats.ts';
 	import { PER_ARM, homeOf, isSafe, lapOf, movable, type Data } from './model.ts';
 
 	type Point = [x: number, y: number];
@@ -124,8 +124,6 @@
 	svg {
 		display: block;
 		width: 100%;
-		max-width: max(16rem, min(36rem, 100vh - 18rem));
-		margin-inline: auto;
 		border-radius: var(--radius-xl);
 		background: var(--surface-container);
 		user-select: none;

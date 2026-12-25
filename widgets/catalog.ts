@@ -31,10 +31,28 @@ export const GROUPS: { title: string; widgets: Widget[] }[] = [
 				about: 'One list for the whole room. Put a name next to an item, drag to reorder, tick things off.'
 			},
 			{
+				name: 'signup',
+				title: 'Sign-up sheet',
+				icon: 'how_to_reg',
+				about: "Who brings what, or who takes which time. Everyone sees what's still missing."
+			},
+			{
+				name: 'qna',
+				title: 'Q&A',
+				icon: 'help',
+				about: 'Questions in categories, and the answers that helped at the top. You say who may answer, and what an admin has to approve.'
+			},
+			{
 				name: 'expenses',
 				title: 'Split expenses',
 				icon: 'payments',
 				about: "Add what each person paid. It works out who owes whom, and keeps everyone's UPI ID to copy."
+			},
+			{
+				name: 'playlist',
+				title: 'Shared playlist',
+				icon: 'queue_music',
+				about: 'Everyone adds songs from YouTube and likes the best ones. Play them all, each in the app you use.'
 			},
 			{
 				name: 'countdown',
@@ -73,6 +91,34 @@ export const GROUPS: { title: string; widgets: Widget[] }[] = [
 				icon: 'casino',
 				about: 'Race your four tokens home, and send the others back on the way.',
 				players: '2 to 6 players'
+			},
+			{
+				name: 'snakes',
+				title: 'Snakes and Ladders',
+				icon: 'stairs',
+				about: 'Climb the ladders, mind the snakes. On the classic board, or a new one every game.',
+				players: '2 to 6 players'
+			},
+			{
+				name: 'tambola',
+				title: 'Tambola',
+				icon: 'confirmation_number',
+				about: 'Everyone gets a ticket, and the numbers are called one by one. You choose the prizes.',
+				players: '2 to 100 players'
+			},
+			{
+				name: 'rummy',
+				title: 'Rummy',
+				icon: 'style',
+				about: 'Thirteen cards into sequences and sets. One deal or a pool, with nobody dealing but the maths.',
+				players: '2 to 6 players'
+			},
+			{
+				name: 'poker',
+				title: 'Poker',
+				icon: 'playing_cards',
+				about: "Texas hold'em with play chips. The deck is locked so well that nobody can look, not even us.",
+				players: '2 to 8 players'
 			}
 		]
 	}

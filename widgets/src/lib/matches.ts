@@ -26,6 +26,8 @@ interface Table<O, R> {
 	pl: string[];
 	/** The options it was opened with. */
 	o: O;
+	/** With hidden cards: what each player promised on joining (`Game.promise`). */
+	k?: Record<string, string>;
 	/** The number of the turn. */
 	n: number;
 	/** When something last happened. */
@@ -50,14 +52,18 @@ export interface Games<D, O, R> {
 
 /** What can be done in a game; `A` is a move. */
 export type GameOp<O, A> =
-	| { t: 'new'; id: string; o?: Partial<O> }
-	| { t: 'join' | 'leave' | 'start' | 'del' | 'quit'; id: string }
+	| { t: 'new'; id: string; o?: Partial<O>; k?: string }
+	| { t: 'join'; id: string; k?: string }
+	| { t: 'leave' | 'start' | 'del' | 'quit'; id: string }
 	| { t: 'late'; id: string; n: number }
-	| ({ t: 'act'; id: string; n: number } & A);
+	| ({ t: 'act'; id: string; n: number } & A)
+	/** What a player's app does outside their turn, such as handing over the key to a card. */
+	| ({ t: 'also'; id: string } & A);
 
 /** What a board needs: making a move, whether the user plays, and whether it's their turn. */
 export interface Seat<A> {
 	act(move: A): void;
+	also(move: A): void;
 	mine: boolean;
 	turn: boolean;
 }
@@ -68,13 +74,16 @@ export interface Game<D, O, R extends Result = Result> {
 	min: number;
 	max: number;
 	/** How long a player may take (ms) before the others can go on without them. */
-	lateAfter: number;
+	lateAfter: number | ((match: Started<D, O, R>) => number);
+	/** Checks what a player promises on joining: a hash of the secret their cards follow from. */
+	promise?(value: unknown): string;
 	/** The options, checked. */
 	options(raw: Raw): O;
 	start(match: Open<O, R>, meta: Meta & { id: string }): D;
-	/** Whose turn it is. */
+	/** Whose turn it is, or who the others are waiting for. */
 	turn(match: Started<D, O, R>): string;
 	act(match: Started<D, O, R>, op: Raw, meta: Meta): void;
+	also?(match: Started<D, O, R>, op: Raw, meta: Meta): void;
 	quit(match: Started<D, O, R>, user: string): void;
 	/** Someone hasn't played for `lateAfter`, and the others go on. */
 	late(match: Started<D, O, R>, user: string): void;
@@ -83,15 +92,6 @@ export interface Game<D, O, R extends Result = Result> {
 export interface GameModel<D, O, R extends Result = Result> extends Model<Games<D, O, R>> {
 	game: Game<D, O, R>;
 	isLate(match: Match<D, O, R>, now: number): boolean;
-}
-
-/** A number from an event's ID: a hash its server makes, that no one knows before sending. */
-export function chance(text: string, sides: number) {
-	let hash = 2166136261;
-	for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
-	hash = Math.imul(hash ^ (hash >>> 16), 2246822507);
-	hash = Math.imul(hash ^ (hash >>> 13), 3266489909);
-	return ((hash ^ (hash >>> 16)) >>> 0) % sides;
 }
 
 export function matches<D, O, R extends Result = Result>(game: Game<D, O, R>): GameModel<D, O, R> {
@@ -107,6 +107,10 @@ export function matches<D, O, R extends Result = Result>(game: Game<D, O, R>): G
 		must(id);
 		Object.assign(match, { st: 'on', d: game.start(match, { ...meta, id }) });
 	};
+	const patience = (match: Started<D, O, R>) => (typeof game.lateAfter === 'number' ? game.lateAfter : game.lateAfter(match));
+	const promised = (match: Match<D, O, R>, user: string, value: unknown) => {
+		if (game.promise) (match.k ??= {})[user] = game.promise(value);
+	};
 	/** After a turn, however it went. */
 	const turned = (state: Games<D, O, R>, match: Started<D, O, R>, ts: number) => {
 		match.n++;
@@ -117,14 +121,16 @@ export function matches<D, O, R extends Result = Result>(game: Game<D, O, R>): G
 	return {
 		game,
 		initial: () => ({ games: [] }),
-		isLate: (match, now) => match.st === 'on' && now - match.last > game.lateAfter,
+		isLate: (match, now) => match.st === 'on' && now - match.last > patience(match),
 		reduce(state, op, meta) {
 			const { sender, ts, moderator } = meta;
 			if (op.t === 'new') {
 				const going = state.games.filter((match) => match.st !== 'done');
 				must(going.length < MAX_GOING && going.filter((match) => match.by === sender).length < MAX_EACH);
 				must(!state.games.some((match) => match.id === op.id));
-				state.games.unshift({ id: id(op.id), by: sender, st: 'open', pl: [sender], o: game.options(isRaw(op.o) ? op.o : {}), n: 0, last: ts, res: null, d: null });
+				const opened: Open<O, R> = { id: id(op.id), by: sender, st: 'open', pl: [sender], o: game.options(isRaw(op.o) ? op.o : {}), n: 0, last: ts, res: null, d: null };
+				promised(opened, sender, op.k);
+				state.games.unshift(opened);
 				return;
 			}
 			const match = state.games.find((other) => other.id === op.id);
@@ -133,6 +139,7 @@ export function matches<D, O, R extends Result = Result>(game: Game<D, O, R>): G
 			switch (op.t) {
 				case 'join':
 					must(match.st === 'open' && !plays && match.pl.length < game.max);
+					promised(match, sender, op.k);
 					match.pl.push(sender);
 					match.last = ts;
 					if (match.pl.length === game.max && game.min === game.max) start(match, meta);
@@ -155,6 +162,12 @@ export function matches<D, O, R extends Result = Result>(game: Game<D, O, R>): G
 					game.act(match, op, meta);
 					turned(state, match, ts);
 					break;
+				case 'also':
+					must(match.st === 'on' && plays && game.also);
+					game.also(match, op, meta);
+					match.last = ts;
+					finish(state, match);
+					break;
 				case 'quit':
 					must(match.st === 'on' && plays);
 					game.quit(match, sender);
@@ -163,7 +176,7 @@ export function matches<D, O, R extends Result = Result>(game: Game<D, O, R>): G
 				case 'late': {
 					must(match.st === 'on' && plays && op.n === match.n);
 					const user = game.turn(match);
-					must(user !== sender && ts - match.last > game.lateAfter);
+					must(user !== sender && ts - match.last > patience(match));
 					game.late(match, user);
 					turned(state, match, ts);
 					break;

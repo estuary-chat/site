@@ -1,30 +1,19 @@
 <script lang="ts">
 	/* In a dialog: whether to post this in the chat too, and the words it posts. Remembers the choice. */
 	import Icon from './Icon.svelte';
+	import { keep, recall } from './local.ts';
 	import type { Message } from './types.ts';
 
 	let { store, message, on = $bindable(false) }: { store: { readonly canSay: boolean }; message: Message | null; on?: boolean } = $props();
-	// For each widget by itself; some clients' frames have no storage.
+	// For each widget by itself.
 	const KEY = `tell ${location.pathname.split('/').at(-1)}`;
-	const stored = () => {
-		try {
-			return localStorage.getItem(KEY);
-		} catch {
-			return null;
-		}
-	};
-	const keep = () => {
-		try {
-			localStorage.setItem(KEY, on ? 'yes' : 'no');
-		} catch {}
-	};
 	// svelte-ignore state_referenced_locally
-	on = store.canSay && stored() !== 'no';
+	on = store.canSay && recall(KEY) !== 'no';
 </script>
 
 {#if store.canSay}
 	<label class="tell">
-		<input type="checkbox" bind:checked={on} onchange={keep} />
+		<input type="checkbox" bind:checked={on} onchange={() => keep(KEY, on ? 'yes' : 'no')} />
 		<span class="box"><Icon name="check" size={18} /></span>
 		<span class="words">
 			<b>Tell the chat</b><br />

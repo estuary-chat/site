@@ -15,12 +15,28 @@ import expensesRoom from '../src/expenses/demo.ts';
 import * as expenses from '../src/expenses/model.ts';
 import { isRaw, must, newId } from '../src/lib/check.ts';
 import { HOUR, ME, demoHost, oneOf, type DemoScript } from '../src/lib/demo.ts';
+import { secretOf } from '../src/lib/local.ts';
 import type { GameModel, GameOp, Games, Result, Started } from '../src/lib/matches.ts';
 import type { Model, RoomEvent } from '../src/lib/types.ts';
 import ludoRoom from '../src/ludo/demo.ts';
 import * as ludo from '../src/ludo/model.ts';
+import playlistRoom from '../src/playlist/demo.ts';
+import * as playlist from '../src/playlist/model.ts';
+import pokerRoom from '../src/poker/demo.ts';
+import * as poker from '../src/poker/model.ts';
+import qnaRoom from '../src/qna/demo.ts';
+import * as qna from '../src/qna/model.ts';
 import randomRoom from '../src/random/demo.ts';
 import * as random from '../src/random/model.ts';
+import rummyRoom from '../src/rummy/demo.ts';
+import { arrange } from '../src/rummy/melds.ts';
+import * as rummy from '../src/rummy/model.ts';
+import signupRoom from '../src/signup/demo.ts';
+import * as signup from '../src/signup/model.ts';
+import snakesRoom from '../src/snakes/demo.ts';
+import * as snakes from '../src/snakes/model.ts';
+import tambolaRoom from '../src/tambola/demo.ts';
+import * as tambola from '../src/tambola/model.ts';
 
 const raw = (op: unknown) => {
 	must(isRaw(op));
@@ -44,6 +60,12 @@ test('trying it out: every room has something in it, all of it allowed', () => {
 	assert.equal(opened(checklist, checklistRoom).state.items.length, 5);
 	assert.equal(opened(countdown, countdownRoom).state.items.length, 4);
 	assert.equal(opened(random, randomRoom).state.picks.length, 2);
+	const sheet = opened(signup, signupRoom).state;
+	assert.deepEqual([sheet.slots.length, signup.missing(sheet)], [4, 3]);
+	assert.equal(opened(tambola, tambolaRoom).state.games[0].pl.length, 4);
+	assert.deepEqual(playlist.sorted(opened(playlist, playlistRoom).state.songs, 'liked').map((song) => song.up.length), [2, 1, 0, 0]);
+	const asked = opened(qna, qnaRoom).state;
+	assert.deepEqual([asked.list.length, asked.cats.length, qna.waiting(asked), qna.shown(asked, ME, true, { order: 'open' }).length], [3, 3, 1, 2]);
 	const { items, upi } = opened(expenses, expensesRoom).state;
 	assert.equal(items.length, 3);
 	const mine = expenses.settle(expenses.balances(items)).filter(({ from }) => from === ME);
@@ -51,7 +73,7 @@ test('trying it out: every room has something in it, all of it allowed', () => {
 });
 
 /** Plays a pretend room's game to its end, with moves at random for you too. */
-function finish<D, O, R extends Result, A extends object>(model: GameModel<D, O, R>, script: DemoScript<Games<D, O, R>, GameOp<O, A>>, moves: (match: Started<D, O, R>) => A[]) {
+function finish<D, O, R extends Result, A extends object>(model: GameModel<D, O, R>, script: DemoScript<Games<D, O, R>, GameOp<O, NoInfer<A>>>, moves: (match: Started<D, O, R>) => A[]) {
 	const { state, play } = opened(model, script);
 	for (let steps = 0; steps < 3000; steps++) {
 		const [match] = state.games;
@@ -72,7 +94,54 @@ test('trying it out: the others play every game to its end', () => {
 		assert.ok(finish(connect4, connect4Room, ({ d }): connect4.Move[] => Array.from({ length: connect4.COLUMNS }, (_, c) => ({ c })).filter(({ c }) => d.board[c + connect4.COLUMNS * (connect4.ROWS - 1)] === null)).res);
 		assert.ok(finish(ludo, ludoRoom, ({ d }): ludo.Move[] => (d.die === null ? [{ roll: true }] : ludo.movable(d, d.turn, d.die).map((token) => ({ token })))).res);
 	}
+	assert.ok(finish(snakes, snakesRoom, (): snakes.Move[] => [{ roll: true }]).res);
 	assert.ok(finish(chess, chessRoom, ({ d }): chess.Move[] => new Chess(d.fen).moves({ verbose: true }).map(({ lan }) => ({ m: lan }))).res);
+});
+
+/** Plays a pretend room's card game to its end. `mine` is what your app does by itself, or you do. */
+function finishCards<D, O, R extends Result, A extends object>(model: GameModel<D, O, R>, script: DemoScript<Games<D, O, R>, GameOp<O, NoInfer<A>>>, mine: (match: Started<D, O, R>) => ['act' | 'also', A] | null) {
+	const { state, play } = opened(model, script);
+	for (let steps = 0; steps < 5000; steps++) {
+		const [match] = state.games;
+		assert.ok(match.st !== 'open', 'it has begun');
+		if (match.st === 'done') return match;
+		const [t, move] = mine(match) ?? [];
+		if (t === 'act' && move) play(ME, { t, id: match.id, n: match.n, ...move });
+		else if (t && move) play(ME, { t: 'also', id: match.id, ...move });
+		else {
+			const theirs = script.reply?.(state);
+			assert.ok(theirs, 'someone has something to do');
+			play(...theirs);
+		}
+	}
+	throw new Error("The game doesn't end");
+}
+
+test('trying it out: card games, with hidden cards, come to an end too', () => {
+	const secret = (match: { id: string }, game: string) => secretOf(game, match.id, ME);
+	const poor = finishCards(poker, pokerRoom, (match): ['act' | 'also', poker.Move] | null => {
+		const { d } = match;
+		const duty = poker.duty(match, ME, secret(match, 'poker'));
+		if (duty) return ['also', duty];
+		if (d.st === 'over') return ['also', { go: d.hand }];
+		if (d.st !== 'bet' || poker.awaited(match)[0] !== ME) return null;
+		const range = poker.raises(d, d.turn);
+		return ['act', range && Math.random() < 0.6 ? { raise: range[1] } : { call: true }];
+	});
+	assert.ok(poor.res?.win);
+	const deal = finishCards(rummy, rummyRoom, (match): ['act' | 'also', rummy.Move] | null => {
+		const { d } = match;
+		const own = secret(match, 'rummy');
+		const duty = rummy.duty(match, ME, own);
+		if (duty) return ['also', duty];
+		if (d.st !== 'play' || match.pl[d.turn] !== ME) return null;
+		if (!d.drew) return ['act', { draw: 'closed' }];
+		const link = rummy.linkFor(own, d.deal);
+		const { done, spare } = arrange(rummy.handOf(match, match.pl.indexOf(ME), link) ?? [], d.wild, true);
+		assert.ok(spare !== null);
+		return ['act', done ? { show: link, last: spare } : { drop: spare }];
+	});
+	assert.ok(deal.res?.win);
 });
 
 test('trying it out: a game you open gets a player', () => {

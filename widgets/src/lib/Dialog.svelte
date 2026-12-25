@@ -73,6 +73,8 @@
 	}
 	.actions {
 		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
 		align-items: center;
 		gap: 0.5rem;
 		padding: 0.5rem 1.5rem 1.25rem;
@@ -85,5 +87,16 @@
 			opacity: 0;
 			transform: translateY(16px) scale(0.97);
 		}
+	}
+	/* Choices side by side share what a narrow phone has. */
+	.body :global(.seg button) {
+		flex: 1 1 0;
+		min-width: 0;
+		padding: 0 0.25rem;
+		font-size: 0.875rem;
+	}
+	/* Long ones scroll, and browsers focus what scrolls: no lines across it. */
+	.body:focus-visible {
+		outline: none;
 	}
 </style>

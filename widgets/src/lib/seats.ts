@@ -1,5 +1,5 @@
 /*
- * The six seats, around the board: colour, what's drawn on it, and a shape of its own, so they
+ * The six seats at a board: colour, what's drawn on it, and a shape of its own, so they
  * aren't told apart by colour alone. The same in every theme.
  */
 export const COLORS: [fill: string, ink: string, shape: string][] = [
