@@ -5,18 +5,19 @@
 
 <article>
 	<h1>Privacy policy</h1>
-	<p class="date">Effective 25 December 2026</p>
+	<p class="date">Effective 26 December 2026</p>
 
 	<p>
-		Estuary is an Android app for Matrix and WhatsApp. In short: <strong>we collect nothing.</strong>
-		Estuary has no analytics, ads or trackers. No server of ours sees your messages or account
-		details; the one exception is a nudge that a Matrix message is waiting, described below.
+		Estuary is an app for Matrix and WhatsApp, on Android, Windows, macOS and Linux. In short:
+		<strong>we collect nothing.</strong> Estuary has no analytics, ads or trackers, and sends us
+		nothing on its own. No server of ours sees your messages or account details; the one exception is
+		a nudge that a Matrix message is waiting, described below.
 	</p>
 
 	<h2>Where your data goes</h2>
 	<ul>
 		<li>
-			Your messages, media and account details travel only between your phone and the services you
+			Your messages, media and account details travel only between your device and the services you
 			sign in to: your Matrix homeservers and WhatsApp. Their own privacy policies cover what they
 			receive.
 		</li>
@@ -25,49 +26,108 @@
 			WhatsApp's relays.
 		</li>
 		<li>
-			When you send a WhatsApp message with a link, your phone loads that page to attach a preview.
-			You can turn this off in Settings › Preferences. Matrix link previews come from your
-			homeserver.
+			When you send a WhatsApp message with a link, your device loads that page to attach a preview.
+			You can turn this off in Settings › Links. Matrix link previews come from your homeserver,
+			which then sees the link. In encrypted rooms they are off unless you turn them on.
 		</li>
 		<li>
 			Shared places and live locations show on a map of
-			<a href="https://www.openstreetmap.org/">OpenStreetMap</a> data, which your phone loads from
+			<a href="https://www.openstreetmap.org/">OpenStreetMap</a> data, which your device loads from
 			<a href="https://openfreemap.org/">OpenFreeMap</a>: its servers see which area is shown and
 			your IP address. Under
 			<a href="https://openfreemap.org/privacy/">OpenFreeMap's privacy policy</a> they keep no
 			IP addresses in their access logs (error logs may have them, for 7 days). You can turn the
-			small maps in chats off in Settings › Preferences; the full map loads only when you open it.
-			"Where you are" on the map uses your phone's location there and then, and sends it nowhere.
+			small maps in chats off in Settings › Messages; the full map loads only when you open it.
+			"Where you are" on the map uses your device's location there and then, and sends it nowhere.
 		</li>
 		<li>
-			Matrix push (Settings › Preferences). With Google's push, the default, your homeserver tells
-			Estuary's push server (estuary.devs.surf) that a message is waiting: only the chat's and the
-			message's ids and your phone's push token. It passes them to Google's Firebase Cloud Messaging
-			to wake your phone, which then fetches the message from your homeserver. Our push server
-			stores nothing and keeps no logs of these. With UnifiedPush, the distributor app you chose
-			(like ntfy) and its server do this instead; with the background connection, there is no push.
-			WhatsApp never uses push.
+			Matrix push, on Android (Settings › Notifications). With Google's push, the default, your
+			homeserver tells Estuary's push server (estuary.devs.surf) that a message is waiting: only the
+			chat's and the message's ids, and an id that Google's Firebase gave to Estuary on your phone.
+			Our server passes them to Firebase Cloud Messaging to wake your phone, which then fetches the
+			message from your homeserver. It stores nothing and keeps no logs of these. With UnifiedPush,
+			the distributor app you chose (like ntfy) and its server do this instead; with the background
+			connection, there is no push. WhatsApp never uses push.
 		</li>
 		<li>
-			Google Play may collect information about installs and crashes under
-			<a href="https://policies.google.com/privacy">Google's privacy policy</a>.
+			Google Play and the Microsoft Store may collect information about installs and crashes, under
+			<a href="https://policies.google.com/privacy">Google's</a> and
+			<a href="https://privacy.microsoft.com/privacystatement">Microsoft's</a> privacy policies.
 		</li>
 	</ul>
 
-	<h2>On your phone</h2>
+	<h2>Widgets</h2>
 	<p>
-		Messages, encryption keys and settings are stored only on your phone and are left out of Android
-		backups. Signing out of an account or uninstalling Estuary removes them from the phone. A
-		backup you make in Settings › Backup holds all of it, encrypted with a passphrase you choose,
-		and goes only where you save it; we never see it.
+		Widgets are web pages that people add to a Matrix room. Estuary asks you before it opens one for
+		the first time. Opening it gives that site your IP address, and your Matrix ID, name and picture
+		and the room's ID. Estuary asks again before a widget can read or send anything in the room, or
+		confirm to its site who you are. What a site does with this is covered by its own privacy policy.
+		Some of Element's widgets work only once you sign in to Element's integration manager, which then
+		knows your Matrix ID; Estuary asks before that too.
+	</p>
+	<p>
+		When you open Add widget, Estuary loads the list of our own widgets from this website. The request
+		says nothing about you, your account or the room.
+	</p>
+
+	<h2>New versions</h2>
+	<p>
+		Estuary asks once whether it may check for new versions. If you agree, it asks GitHub at most once
+		a day. GitHub sees your IP address, under
+		<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement"
+			>GitHub's privacy statement</a
+		>, and nothing about you or your chats. You can change this in Settings › About. The apps from
+		Google Play and the Microsoft Store don't check: the store updates them.
+	</p>
+
+	<h2>Problem reports</h2>
+	<p>
+		If Estuary stops unexpectedly, it notes on your device where in the app that happened, and offers
+		to make a report the next time you open it. Nothing is sent unless you send it yourself, and you
+		see all of it first.
+	</p>
+	<ul>
+		<li>
+			A report has what you wrote, Estuary's version, your system, which networks you use (Matrix,
+			WhatsApp or both) and, after a crash, where in the app it stopped.
+		</li>
+		<li>
+			Problems and ideas go to
+			<a href="https://github.com/estuary-chat/app/issues">Estuary's page on GitHub</a>, which is
+			public and needs a GitHub account. Security problems go to Estuary's developer in private, by
+			email or Matrix.
+		</li>
+		<li>
+			You can also save Estuary's log and attach it. It never holds messages, and names, numbers,
+			addresses and ids in it are replaced with labels. Look it over before you share it.
+		</li>
+	</ul>
+
+	<h2>On your device</h2>
+	<p>
+		Messages, encryption keys and settings are stored only on your device, and on Android they are
+		left out of Google's backups. Signing out of an account removes its data from the device. So does
+		uninstalling Estuary on Android; on a computer, uninstalling can leave the data in place, so sign
+		out first if you want it gone. A backup you make in Settings › Backup holds all of it, encrypted
+		with a passphrase you choose, and goes only where you save it; we never see it.
+	</p>
+	<p>
+		On Android, voice messages are turned into text on your phone. Translations are made on your phone
+		too, or by a translation app you have, under that app's privacy policy.
+	</p>
+	<p>
+		On a computer, you can let AI apps such as Claude use Estuary (Settings › MCP server). This is off
+		unless you turn it on, only apps on the same computer that you give access can connect, and you
+		choose what they may read and do. What they read may go to the company behind that app, under its
+		own privacy policy.
 	</p>
 
 	<h2>Permissions</h2>
 	<p>Estuary asks for a permission only when a feature needs it:</p>
 	<ul>
-		<li>Contacts: to show names from your phone's contacts. They stay on your phone.</li>
+		<li>Contacts (Android): to show names from your phone's contacts. They stay on your phone.</li>
 		<li>Microphone and camera: for calls, voice notes, photos and videos.</li>
-		<li>Location: only when you share your location in a chat.</li>
+		<li>Location: only when you share your location in a chat, or look up where you are on a map.</li>
 		<li>Notifications: for new messages and calls.</li>
 	</ul>
 
@@ -76,11 +136,12 @@
 
 	<h2>This website</h2>
 	<p>
-		This website has no cookies, analytics or trackers. To show Estuary's latest version, the home
-		page asks GitHub for it when it opens, so GitHub sees your IP address, under
+		This website has no cookies, analytics or trackers, and keeps no access logs. To show Estuary's
+		latest version, the home page asks GitHub for it when it opens, so GitHub sees your IP address,
+		under
 		<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement"
 			>GitHub's privacy statement</a
-		>. The downloads come from GitHub too, or from Google Play if you follow the link there.
+		>. The downloads come from GitHub too, or from a store if you follow a link there.
 	</p>
 	<p>
 		The room widgets on this website keep what you do in the chat room itself and ask no one else for
