@@ -154,16 +154,35 @@ SvelteKit 3 takes its configuration in `vite.config.ts` (there is no `svelte.con
 The machine (`ssh ubuntu@estuary.devs.surf`, Ubuntu; on campus Wi-Fi port 22 needs Cloudflare
 WARP) runs Caddy from Caddy's apt repository.
 
-1. Copy `build/` to the server and put it in place:
-   ```sh
-   scp -r build ubuntu@estuary.devs.surf:/tmp/estuary-site
-   ssh ubuntu@estuary.devs.surf 'sudo rm -rf /var/www/estuary && sudo mkdir -p /var/www && sudo mv /tmp/estuary-site /var/www/estuary && sudo chown -R root:root /var/www/estuary && sudo chmod -R a+rX /var/www/estuary'
-   ```
-2. Only when `deploy/Caddyfile` changed: copy it to `/etc/caddy/Caddyfile`, then
-   `sudo bash -c 'set -a; . /etc/caddy/zerossl.env; caddy validate --config /etc/caddy/Caddyfile' && sudo systemctl reload caddy`.
-   The validation needs the ZeroSSL settings that the service gets from `zerossl.env` (below);
-   without them it fails on the `eab` line, though the file is fine. When the site and the Caddyfile
-   both changed, do this step first: new addresses then work as soon as the new pages give them out.
+**Every push to `main` deploys** (`.github/workflows/deploy.yml`): GitHub tests and builds the site, sends
+`build/` and `deploy/Caddyfile` to the server, and checks that the new pages are live. To build again
+without a change: Actions › Deploy › Run workflow.
+
+On the server, `deploy/receive.sh` puts them in place: first the Caddyfile, if it changed, so new
+addresses work as soon as the new pages give them out, then the site. If the upload is incomplete or
+Caddy doesn't accept the Caddyfile, nothing changes and the run fails. The version before stays in
+`/var/www/estuary.old` and `/etc/caddy/Caddyfile.old`. To undo a deploy, revert the commit and push.
+
+The workflow doesn't update these on the server:
+
+- **The script**, `/usr/local/sbin/estuary-deploy`. After changing `deploy/receive.sh`:
+  ```sh
+  scp deploy/receive.sh ubuntu@estuary.devs.surf:/tmp/
+  ssh ubuntu@estuary.devs.surf 'sudo install -m 755 /tmp/receive.sh /usr/local/sbin/estuary-deploy && rm /tmp/receive.sh'
+  ```
+- **The workflow's SSH key.** The private half is the repository's secret `DEPLOY_KEY` (Settings › Secrets
+  and variables › Actions). The public half is in `/home/ubuntu/.ssh/authorized_keys`, on a line that lets
+  it run that script and nothing else:
+  `restrict,command="sudo /usr/local/sbin/estuary-deploy" ssh-ed25519 …`. For a new key
+  (`ssh-keygen -t ed25519`), replace both.
+- **Push** (`deploy/push/README.md`) and the HTTPS setup below.
+
+Without GitHub, from a machine that has its own access:
+
+```sh
+npm run build
+tar -cz build -C deploy Caddyfile | ssh ubuntu@estuary.devs.surf sudo /usr/local/sbin/estuary-deploy
+```
 
 First setup of HTTPS (done once, 2026-12-03): `deploy/caddy-zerossl.conf` goes to
 `/etc/systemd/system/caddy.service.d/zerossl.conf`, and `/etc/caddy/zerossl.env` (root, mode 600)

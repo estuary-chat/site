@@ -1,0 +1,59 @@
+# Puts the site on estuary.devs.surf after every push to main: tests it, builds it, and sends it with
+# deploy/Caddyfile to deploy/receive.sh on the server. Run it by hand (Actions › Deploy › Run
+# workflow) to build again without a change, e.g. for the app's first macOS release. The key it needs
+# is explained in README.md, Deploy.
+
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time: a newer push waits, so a deploy is never cut off.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.8.1
+
+      - run: npm ci
+
+      - run: npm test
+
+      - run: npm run build
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # GitHub's API allows more requests with it
+
+      - name: Send it to the server
+        shell: bash # stops when any part of the pipe fails
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          SERVER_KEY: estuary.devs.surf ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDMuENvGOuzKkPKU1NjFg/0oL3E3jNuo8iyAs05o22Xq
+        run: |
+          umask 077
+          echo "${DEPLOY_KEY:?is not set (README.md, Deploy)}" > "$RUNNER_TEMP/key"
+          echo "$SERVER_KEY" > "$RUNNER_TEMP/known_hosts"
+          tar -cz build -C deploy Caddyfile | ssh -T -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            ubuntu@estuary.devs.surf
+
+      - name: Check that it's live
+        run: |
+          curl -fsS --retry 3 https://estuary.devs.surf/ | cmp - build/index.html
+          curl -fsS --retry 3 https://estuary.devs.surf/widgets/checklist | cmp - build/widget/checklist.html
