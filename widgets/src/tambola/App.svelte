@@ -212,7 +212,7 @@
 	<Dialog title="How to play" onclose={() => (showingRules = false)}>
 		<p>Everyone gets a ticket with 15 numbers. Numbers from 1 to 90 are called one by one, and the ones on your ticket are marked. When you have what a prize takes, press Claim before someone else does.</p>
 		<p>Early five is any five numbers, a line is all five in a row, four corners are the first and last numbers of the top and bottom rows, and full house is everything. If two people claim on the same number, they share the prize.</p>
-		<p class="small">Tickets and numbers follow from IDs the server gives, so nobody can choose them, and everyone's app checks every claim. If the caller's been away for five minutes, anyone playing can call.</p>
+		<p class="small">Tickets and numbers follow from IDs the server gives, so nobody can choose them, and everyone's app checks every claim. If the caller's been away for five minutes, or hasn't begun after half an hour, anyone playing can call.</p>
 	</Dialog>
 {/if}
 

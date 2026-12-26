@@ -8,6 +8,8 @@ import type { Meta, Raw } from '../lib/types.ts';
  */
 const MAX_POLLS = 20;
 const MAX_EACH = 5;
+/** Whether someone may add another. */
+export const mayAdd = (state: State, user: string) => state.polls.length < MAX_POLLS && state.polls.filter((poll) => poll.by === user).length < MAX_EACH;
 
 export interface Poll {
 	id: string;
@@ -48,8 +50,7 @@ export const fromHex = (hex: string, length: number) =>
 
 export function reduce(state: State, op: Raw, { sender, moderator }: Meta) {
 	if (op.t === 'new') {
-		must(state.polls.length < MAX_POLLS);
-		must(state.polls.filter((poll) => poll.by === sender).length < MAX_EACH);
+		must(mayAdd(state, sender));
 		must(!state.polls.some((poll) => poll.id === op.id));
 		const starts = listOf(op.starts, 1, 31, (start) => whole(start, 0, 1e8));
 		const step = among(op.step, [15, 30, 60]);

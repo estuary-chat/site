@@ -18,6 +18,9 @@ import type { Host, Message, Meta, Model, Raw, RoomEvent } from './types.ts';
  * Trust: anyone can send events by hand. A snapshot counts only when the state event names it, and
  * the server lets only trusted people set that. Every change goes through the widget's `reduce`,
  * which checks it (throwing, or leaving the state alone, ignores it); `sender` can't be forged.
+ *
+ * Order: everyone has to take the changes in the same order, the room's, or two that cross would
+ * leave people with different data. So one's own counts once it comes back from the room, too.
  */
 
 export const RELATION = 'chat.estuary.widget';
@@ -28,6 +31,8 @@ const MAX_PAGES = 40;
 /** The last changes before a new root, which may have crossed with it. */
 const OVERLAP = 50;
 const MAX_OP = 16_000;
+/** How long to wait for one's own change to come back from the room (ms). */
+const ECHO = 8000;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -38,6 +43,8 @@ interface Item<Op> {
 	op: Op;
 	message: Message | null;
 	unique: string;
+	/** Made by the widget, not the user, who needn't hear of it. */
+	byItself: boolean;
 }
 
 /** Where the data is: what the state event says. */
@@ -83,6 +90,12 @@ export class Store<State, Op extends object> {
 	#loadedAt = 0;
 	#compacting = false;
 	#again = false;
+	/** For each event sent that hasn't come back yet, what to do then. */
+	#awaited = new Map<string, () => void>();
+	/** Whether the client gives the widget its own events; null while it isn't known. */
+	#echoes: boolean | null = null;
+	/** The user's changes that didn't count. */
+	#refused = new Set<string>();
 
 	constructor(host: Host, room: Room, model: Model<State>, type: string) {
 		this.#confirmed = $state.raw(model.initial());
@@ -110,7 +123,10 @@ export class Store<State, Op extends object> {
 		this.#pending.reduce((state, { op }) => this.#step(state, op, { sender: this.me, id: null, ts: Date.now() }), this.#confirmed)
 	);
 
-	saving = $derived(this.#pending.length > 0);
+	/** Whether something the user did is on its way. */
+	saving = $derived(this.#pending.some((item) => !item.byItself));
+	/** The same for anything, also what the widget does by itself. */
+	busy = $derived(this.#pending.length > 0);
 
 	#step(state: State, op: unknown, meta: Omit<Meta, 'moderator'>): State {
 		const next = structuredClone(state);
@@ -160,6 +176,8 @@ export class Store<State, Op extends object> {
 		} finally {
 			this.#early = null;
 			early.forEach((event) => this.#take(event));
+			// Some may have been in what was read.
+			for (const id of this.#seen) this.#awaited.get(id)?.();
 		}
 	}
 
@@ -243,12 +261,15 @@ export class Store<State, Op extends object> {
 		} catch {
 			return state;
 		}
-		return this.#step(state, op, { sender, id, ts: event.origin_server_ts ?? Date.now() });
+		const next = this.#step(state, op, { sender, id, ts: event.origin_server_ts ?? Date.now() });
+		if (next === state && sender === this.me) this.#refused.add(unique);
+		return next;
 	}
 
 	#take(event: RoomEvent) {
 		if (this.status === 'ready') this.#confirmed = this.#applied(this.#confirmed, event);
 		if (event.sender === this.me) this.#settle(event.content?.u);
+		this.#awaited.get(event.event_id)?.();
 	}
 
 	#settle(unique: unknown) {
@@ -273,10 +294,10 @@ export class Store<State, Op extends object> {
 		}
 	}
 
-	/** Makes a change: shown at once, saved in order. Then posts `message` in the chat, if there is one. */
-	dispatch(op: Op, message: Message | null = null) {
+	/** Makes a change: shown at once, saved in order. Then posts `message` in the chat, if there is one and the change counted. */
+	dispatch(op: Op, message: Message | null = null, byItself = false) {
 		if (this.status !== 'ready' || this.readOnly) return;
-		const item: Item<Op> = { op, message, unique: newId() };
+		const item: Item<Op> = { op, message, unique: newId(), byItself };
 		this.#pending = [...this.#pending, item];
 		this.#sending = this.#sending.then(() => this.#save(item));
 	}
@@ -288,9 +309,8 @@ export class Store<State, Op extends object> {
 			const content = this.#related('op', root, { u: item.unique, d: JSON.stringify(item.op) });
 			try {
 				const id = await this.#host.send(content);
-				this.#receive({ type: this.#type, event_id: id, sender: this.me, origin_server_ts: Date.now(), content });
-				this.#compactIfDue();
-				if (item.message) this.say(item.message);
+				// The next one needn't wait for this one to come back.
+				this.#finish(item, { type: this.#type, event_id: id, sender: this.me, origin_server_ts: Date.now(), content });
 				return;
 			} catch (error) {
 				if (attempt < 3) {
@@ -299,10 +319,24 @@ export class Store<State, Op extends object> {
 				}
 				console.error('Saving failed', error);
 				this.#settle(item.unique);
-				this.failed = [...this.failed, item];
+				if (!item.byItself) this.failed = [...this.failed, item];
 				return;
 			}
 		}
+	}
+
+	/** After a change was sent: takes it when the room gives it back, or by itself if the client doesn't do that. */
+	async #finish(item: Item<Op>, event: RoomEvent) {
+		const { event_id: id } = event;
+		if (!this.#seen.has(id) && this.#echoes !== false) {
+			const back = new Promise<boolean>((resolve) => this.#awaited.set(id, () => resolve(true)));
+			const came = await Promise.race([back, wait(ECHO).then(() => false)]);
+			this.#awaited.delete(id);
+			this.#echoes ??= came;
+		}
+		this.#receive(event);
+		this.#compactIfDue();
+		if (item.message && !this.#refused.has(`${this.me} ${item.unique}`)) this.say(item.message);
 	}
 
 	#related(k: 'op' | 'snap', root: string, more: Raw): Raw {
@@ -331,7 +365,7 @@ export class Store<State, Op extends object> {
 		// At different times on different devices: the first one spares the others.
 		setTimeout(async () => {
 			try {
-				if (this.#pointer?.root === root && !this.#early && !this.saving)
+				if (this.#pointer?.root === root && !this.#early && !this.busy)
 					await this.#holding(() => this.#startRoot(this.#confirmed, root));
 			} catch (error) {
 				console.error('Compacting failed', error);

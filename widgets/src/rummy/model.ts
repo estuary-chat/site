@@ -71,6 +71,8 @@ export interface Data {
 	joker: number | null;
 	st: 'play' | 'show' | 'over';
 	winner: number | null;
+	/** How the deal before went. Games from before there was any lack it. */
+	before?: { winner: number; points: (number | null)[] } | null;
 }
 export type Move =
 	| { draw: 'closed' | 'open' }
@@ -131,6 +133,7 @@ function next(d: Data) {
 
 function deal(match: Playing, event: string) {
 	const { d, o } = match;
+	d.before = d.winner === null ? null : { winner: d.winner, points: d.seats.map((seat) => seat.points) };
 	d.deal++;
 	d.start = event;
 	for (const seat of d.seats) Object.assign(seat, { log: [], points: null, dropped: false, hand: null });
@@ -306,4 +309,4 @@ function gone(match: Playing, seat: number) {
 }
 
 const table = matches(game);
-export const { initial, reduce, isLate } = table;
+export const { initial, reduce, isLate, hasRoom } = table;

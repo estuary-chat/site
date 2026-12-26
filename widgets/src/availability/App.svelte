@@ -6,7 +6,7 @@
 	import Grid from './Grid.svelte';
 	import NewPoll from './NewPoll.svelte';
 	import type { AppProps } from '../lib/types.ts';
-	import { best, slotStart, type Op, type Poll, type State } from './model.ts';
+	import { best, mayAdd, slotStart, type Op, type Poll, type State } from './model.ts';
 	import { range, zone } from './times.ts';
 
 	let { store, room, me }: AppProps<State, Op> = $props();
@@ -33,8 +33,9 @@
 	{#if !poll}
 		<header class="top">
 			<h1>Find a time</h1>
-			{#if polls.length && !store.readOnly}<button class="btn filled" onclick={() => (creating = true)}><Icon name="add" /> New</button>{/if}
+			{#if polls.length && !store.readOnly}<button class="btn filled" disabled={!mayAdd(store.view, me)} onclick={() => (creating = true)}><Icon name="add" /> New</button>{/if}
 		</header>
+		{#if polls.length && !store.readOnly && !mayAdd(store.view, me)}<p class="small">There's no room for another. Delete one that's over first.</p>{/if}
 		{#if polls.length}
 			<ul class="list">
 				{#each polls as item (item.id)}

@@ -9,7 +9,7 @@ import type { Meta, Model, Raw } from './types.ts';
  * those against the rules, so a changed client can't cheat the others.
  */
 const MAX_GOING = 20;
-const MAX_EACH = 3;
+export const MAX_EACH = 3;
 const MAX_DONE = 10;
 
 /** How a match ended: who won (null: a draw) and why. */
@@ -92,6 +92,8 @@ export interface Game<D, O, R extends Result = Result> {
 export interface GameModel<D, O, R extends Result = Result> extends Model<Games<D, O, R>> {
 	game: Game<D, O, R>;
 	isLate(match: Match<D, O, R>, now: number): boolean;
+	/** Whether someone may open another: there can be only so many going. */
+	hasRoom(state: Games<D, O, R>, user: string): boolean;
 }
 
 export function matches<D, O, R extends Result = Result>(game: Game<D, O, R>): GameModel<D, O, R> {
@@ -111,6 +113,10 @@ export function matches<D, O, R extends Result = Result>(game: Game<D, O, R>): G
 	const promised = (match: Match<D, O, R>, user: string, value: unknown) => {
 		if (game.promise) (match.k ??= {})[user] = game.promise(value);
 	};
+	const hasRoom = (state: Games<D, O, R>, user: string) => {
+		const going = state.games.filter((match) => match.st !== 'done');
+		return going.length < MAX_GOING && going.filter((match) => match.by === user).length < MAX_EACH;
+	};
 	/** After a turn, however it went. */
 	const turned = (state: Games<D, O, R>, match: Started<D, O, R>, ts: number) => {
 		match.n++;
@@ -121,12 +127,12 @@ export function matches<D, O, R extends Result = Result>(game: Game<D, O, R>): G
 	return {
 		game,
 		initial: () => ({ games: [] }),
+		hasRoom,
 		isLate: (match, now) => match.st === 'on' && now - match.last > patience(match),
 		reduce(state, op, meta) {
 			const { sender, ts, moderator } = meta;
 			if (op.t === 'new') {
-				const going = state.games.filter((match) => match.st !== 'done');
-				must(going.length < MAX_GOING && going.filter((match) => match.by === sender).length < MAX_EACH);
+				must(hasRoom(state, sender));
 				must(!state.games.some((match) => match.id === op.id));
 				const opened: Open<O, R> = { id: id(op.id), by: sender, st: 'open', pl: [sender], o: game.options(isRaw(op.o) ? op.o : {}), n: 0, last: ts, res: null, d: null };
 				promised(opened, sender, op.k);

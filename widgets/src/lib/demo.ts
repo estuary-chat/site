@@ -108,6 +108,7 @@ export function demoHost<State, Op extends object>({ begin, reply }: DemoScript<
 			await pause(150);
 			const event = add(ME, content);
 			take(event);
+			onEvent.forEach((listener) => listener(event));
 			answer();
 			return event.event_id;
 		},

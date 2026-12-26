@@ -26,6 +26,8 @@ const MAX_DONE = 5;
 const PACE = 1500;
 /** After this long without a number, anyone playing may call the next. */
 export const AWAY = 5 * 60_000;
+/** The same for a game that's open and hasn't begun, as people may still be coming. */
+export const UNBEGUN = 30 * 60_000;
 
 export interface Options {
 	prizes: Prize[];
@@ -124,7 +126,7 @@ export const mayCall = (game: Game, user: string, now: number) =>
 	game.st !== 'done' &&
 	game.pl.length > 1 &&
 	game.pl.some((player) => player.user === user) &&
-	(game.by === user || game.o.caller === 'anyone' || (game.st === 'on' && now - game.last > AWAY));
+	(game.by === user || game.o.caller === 'anyone' || now - game.last > (game.st === 'open' ? UNBEGUN : AWAY));
 
 function options(raw: unknown): Options {
 	const { prizes = ALL.slice(0, 6), each = 1, caller = 'host' } = isRaw(raw) ? raw : {};

@@ -129,6 +129,11 @@ test('availability: answers replace, best times, who may choose', () => {
 	assert.ok(room.do(A, { t: 'pick', id: uid(1), at: 2, n: 2 }));
 	assert.ok(!room.do(B, { t: 'del', id: uid(1) }));
 	assert.ok(room.do(B, { t: 'del', id: uid(1) }, { moderator: true }));
+	for (let n = 2; n < 7; n++) {
+		assert.ok(availability.mayAdd(room.state, A));
+		assert.ok(room.do(A, { ...poll, id: uid(n) }));
+	}
+	assert.ok(!availability.mayAdd(room.state, A) && !room.do(A, { ...poll, id: uid(7) }) && availability.mayAdd(room.state, B));
 	const bits = [true, false, true, true, false, true];
 	assert.deepEqual(availability.fromHex(availability.toHex(bits), 6), bits);
 });
@@ -141,6 +146,14 @@ test('checklist: order, limits, clearing', () => {
 	const others = room.state.items.filter((item) => item.id !== uid(3));
 	assert.ok(room.do(B, { t: 'move', id: uid(3), o: checklist.orderAt(others, 1) }));
 	assert.deepEqual(room.state.items.map((item) => item.id), [uid(1), uid(3), uid(2)]);
+	// The last to the middle, over and over: there's always room left.
+	for (let n = 0; n < 101; n++) {
+		const [first, second, third] = room.state.items;
+		assert.ok(room.do(B, { t: 'move', id: third.id, o: checklist.orderAt([first, second], 1) }));
+		assert.deepEqual(room.state.items, [first, { ...third, o: room.state.items[1].o }, { ...second, o: room.state.items[2].o }]);
+	}
+	assert.deepEqual(room.state.items.map((item) => item.id), [uid(1), uid(2), uid(3)]);
+	assert.ok(room.do(B, { t: 'move', id: uid(2), o: checklist.orderAt(room.state.items.filter((item) => item.id !== uid(2)), 2) }));
 	assert.ok(room.do(B, { t: 'done', id: uid(3), v: true }));
 	assert.equal(room.state.items[1].done, B);
 	assert.ok(room.do(A, { t: 'clear' }));
@@ -189,6 +202,15 @@ test('matches: joining, turns, repeats, absence', () => {
 	const waiting = match().pl.find((user) => user !== connect4.game.turn(match()));
 	assert.ok(waiting && room.do(waiting, { t: 'late', id: uid(2), n: 0 }, { ts: 4 * 86_400_000 }));
 	assert.equal(match().res?.win, waiting);
+
+	for (const n of [3, 4, 5]) {
+		assert.ok(connect4.hasRoom(room.state, A));
+		assert.ok(room.do(A, { t: 'new', id: uid(n) }));
+	}
+	assert.ok(!connect4.hasRoom(room.state, A) && !room.do(A, { t: 'new', id: uid(6) }) && connect4.hasRoom(room.state, B));
+	assert.ok(!room.do(B, { t: 'del', id: uid(3) }));
+	assert.ok(room.do(B, { t: 'del', id: uid(3) }, { moderator: true }));
+	assert.ok(connect4.hasRoom(room.state, A));
 });
 
 test('connect 4: a row on each diagonal, and not around the edge', () => {
@@ -449,6 +471,14 @@ test('tambola: calling, claiming, sharing a prize', () => {
 	assert.ok(room.do(B, { t: 'new', id: uid(2), o: { each: 3, caller: 'anyone' } }));
 	assert.ok(!room.do(A, { t: 'del', id: uid(2) }));
 	assert.ok(room.do(B, { t: 'del', id: uid(2) }));
+
+	assert.ok(room.do(A, { t: 'new', id: uid(3), o: {} }, { ts }));
+	assert.ok(room.do(B, { t: 'join', id: uid(3) }, { ts }));
+	const begin = (user: string, after: number) => room.do(user, { t: 'call', id: uid(3), n: 0 }, { ts: ts + after });
+	assert.ok(!begin(B, tambola.AWAY + 1), 'people may still be coming');
+	assert.ok(!begin(C, tambola.UNBEGUN + 1), 'not playing');
+	assert.ok(begin(B, tambola.UNBEGUN + 1), 'the host never began');
+	assert.equal(game().st, 'on');
 });
 
 test('sign-up sheet: places, limits, and who may change what', () => {

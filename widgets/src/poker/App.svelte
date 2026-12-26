@@ -5,6 +5,7 @@
 	import Players from '../lib/Players.svelte';
 	import { best, called, pairOrHigh } from '../lib/cards.ts';
 	import { peek } from '../lib/deck.ts';
+	import { doDuties } from '../lib/duties.svelte.ts';
 	import { secretOf } from '../lib/local.ts';
 	import type { Seat } from '../lib/matches.ts';
 	import type { AppProps } from '../lib/types.ts';
@@ -18,27 +19,11 @@
 	const isHere = (match: model.Playing) => match.k?.[me] === model.promiseOf(secretFor(match.id));
 
 	/* What this app has to do by itself, in every game: shuffling, and handing over keys. */
-	let done = '';
-	$effect(() => {
-		if (store.saving || store.readOnly) return;
-		const { games } = store.view;
-		// Not in the way of what's being shown.
-		const timer = setTimeout(() => {
-			for (const match of games) {
-				const move = match.st === 'on' ? model.duty(match, me, secretFor(match.id)) : null;
-				if (!move) continue;
-				const what = JSON.stringify([match.id, move]);
-				// Refused, as it was done from another device: not again and again.
-				if (what === done) continue;
-				done = what;
-				store.dispatch({ t: 'also', id: match.id, ...move });
-				return;
-			}
-		}, 30);
-		return () => clearTimeout(timer);
-	});
+	// svelte-ignore state_referenced_locally
+	doDuties(store, () => me, (match: model.Playing) => model.duty(match, me, secretFor(match.id)));
 
-	let raising = $state<number | null>(null);
+	/** What the user is about to raise to, and in which turn. */
+	let raising = $state<{ to: number; when: string } | null>(null);
 	const hole = (match: model.Playing) => {
 		const seat = match.pl.indexOf(me);
 		return seat < 0 || match.d.st === 'deck' || !isHere(match) ? null : (match.d.seats[seat].cards ?? peek(match.d.deck, me, secretFor(match.id), model.placesOf(match, seat)));
@@ -56,7 +41,7 @@
 	function heading(match: model.Playing) {
 		const { d } = match;
 		if (match.res) return null;
-		if (d.st === 'over') return won(match);
+		if (d.st === 'over') return d.ended ? won(match) : 'Waiting for players';
 		if (d.st === 'bet' && model.awaited(match)[0] === match.pl[d.turn]) return null;
 		if (d.st === 'deck') return 'Shuffling';
 		return d.st === 'show' ? 'Showing hands' : 'Next card';
@@ -64,20 +49,25 @@
 	function won({ d, pl }: model.Playing) {
 		if (!d.ended) return '';
 		if (d.ended.void) return 'Hand taken back';
-		const most = Math.max(...d.ended.won);
-		const winners = d.ended.won.flatMap((sum, seat) => (sum === most ? [name(pl[seat])] : []));
-		return winners.length > 1 ? 'Split pot' : `${winners[0]} won ${most}`;
+		const [first, ...others] = model.winners(d.ended);
+		const most = d.ended.won[first];
+		return others.some((seat) => d.ended?.won[seat] === most) ? 'Split pot' : `${name(pl[first])} won ${most}`;
 	}
 	function told(match: model.Playing) {
-		const { d } = match;
-		if (d.st === 'over' && d.ended) {
-			if (d.ended.void) return "Someone's card was missing, so the bets went back.";
-			const top = d.ended.won.indexOf(Math.max(...d.ended.won));
-			const hand = d.ended.hands[top];
-			return hand ? called(hand) : 'Everyone else folded.';
+		const { d, pl } = match;
+		if (d.st === 'over') {
+			if (!d.ended) return 'It goes on when someone is back.';
+			const { won, hands, gone } = d.ended;
+			if (d.ended.void) return gone?.length ? `${gone.map((seat) => name(pl[seat])).join(', ')} left. Their bet was shared out, and the others went back.` : "Someone's card was missing, so the bets went back.";
+			const [first, ...others] = model.winners(d.ended);
+			const hand = hands[first];
+			if (!hand) return 'Everyone else folded.';
+			return [called(hand), ...others.map((seat) => `${name(pl[seat])} won ${won[seat]}`)].join(' · ');
 		}
 		const late = model.awaited(match).filter((user) => user !== me);
 		if (d.st !== 'bet' || model.awaited(match)[0] !== match.pl[d.turn]) return late.length ? `Waiting for ${name(late[0])}'s app` : 'One moment';
+		const { before } = d;
+		if (before && d.street === 0) return `Last hand: ${before.seats.map((seat) => name(pl[seat])).join(' and ')} won ${before.won}${before.seats.length > 1 ? ' each' : ''}${before.hand ? ` (${called(before.hand).toLowerCase()})` : ''}`;
 		return `Hand ${d.hand} · blinds ${d.big / 2} and ${d.big}`;
 	}
 </script>
@@ -112,7 +102,7 @@
 	{@const own = hole(match)}
 	{@const winning = d.ended?.hands.some(Boolean) ? d.seats.flatMap(({ cards }, i) => (d.ended?.won[i] && d.ended.hands[i] && cards ? best([...cards, ...d.board]).cards : [])) : []}
 	{@const waiting = match.st === 'on' ? model.awaited(match)[0] : null}
-	<Players {room} users={match.pl.filter((user) => user !== me)} turn={d.st === 'bet' ? waiting : null} gone={(user) => { const each = d.seats[match.pl.indexOf(user)]; return each.out || (!each.in && d.st !== 'over' && d.st !== 'deck'); }} did={(user) => { const each = d.seats[match.pl.indexOf(user)]; return each.out || each.cards ? '' : `${each.did}${each.bet && each.did === 'Call' ? ` ${each.bet}` : ''}`; }} faces={(user) => !d.seats[match.pl.indexOf(user)].cards}>
+	<Players {room} users={match.pl.filter((user) => user !== me)} turn={d.st === 'bet' ? waiting : null} gone={(user) => { const each = d.seats[match.pl.indexOf(user)]; return each.out || (!each.in && d.st !== 'over' && d.st !== 'deck'); }} did={(user) => { const each = d.seats[match.pl.indexOf(user)]; return each.out || each.cards ? '' : `${each.did}${each.bet && ['Blind', 'Call', 'All in'].includes(each.did) ? ` ${each.bet}` : ''}`; }} faces={(user) => !d.seats[match.pl.indexOf(user)].cards}>
 		{#snippet about(user)}
 			{@const i = match.pl.indexOf(user)}
 			{d.seats[i].out ? d.seats[i].did || 'Out' : d.seats[i].chips}{#if i === d.button && !d.seats[i].out}<span class="button" title="Dealer">D</span>{/if}
@@ -130,7 +120,7 @@
 	<div class="felt" {@attach () => goOn(match)}>
 		<div class="shared">
 			{#each { length: 5 } as _, i}
-				{#if i < d.board.length}<span class="in"><Card card={d.board[i]} width="var(--shared)" lit={winning.includes(d.board[i])} /></span>{:else}<span class="slot"></span>{/if}
+				{#if i < d.board.length}<span class="in" style:animation-delay="{(i % 3) * 120}ms"><Card card={d.board[i]} width="var(--shared)" lit={winning.includes(d.board[i])} /></span>{:else}<span class="slot"></span>{/if}
 			{/each}
 		</div>
 		<p>Pot <b>{d.ended && d.st === 'over' ? d.ended.won.reduce((a, b) => a + b) : model.pot(d)}</b></p>
@@ -139,6 +129,7 @@
 	{#if mine && self && !self.out && !isHere(match)}
 		<p class="banner"><Icon name="visibility_off" /> Your cards are on the device you joined with. Play there.</p>
 	{:else if self}
+		{@const when = `${match.id} ${match.n}`}
 		{@const range = model.raises(d, seat)}
 		{@const more = model.toCall(d, seat)}
 		<div class="mine" class:folded={!self.in && d.st !== 'over'}>
@@ -157,26 +148,33 @@
 		{:else if d.st === 'over' && match.st === 'on' && mine && !self.out}
 			<button class="btn tonal" disabled={store.saving} onclick={() => also({ go: d.hand })}><Icon name="skip_next" /> Next hand</button>
 		{:else if turn && d.st === 'bet' && match.pl[d.turn] === me}
-			{#if raising !== null && range}
-				{@const to = Math.min(Math.max(raising, range[0]), range[1])}
+			{#if raising?.when === when && range}
+				{@const to = Math.min(Math.max(raising.to, range[0]), range[1])}
+				{@const top = model.highest(d)}
 				{@const pot = model.pot(d) + more}
+				{@const choose = (value: number) => (raising = { to: Math.min(Math.max(value, range[0]), range[1]), when })}
 				<div class="raise">
 					<div class="chips">
-						{#each [['Lowest', range[0]], ['½ pot', model.highest(d) + Math.round(pot / 2)], ['Pot', model.highest(d) + pot], ['All in', range[1]]] as const as [label, value]}
-							<button class="chip" aria-pressed={to === value} disabled={value < range[0] || value > range[1]} onclick={() => (raising = value)}>{label}</button>
+						{#each [['Lowest', range[0]], ['½ pot', top + Math.round(pot / 2)], ['Pot', top + pot], ['All in', range[1]]] as const as [label, value]}
+							<button class="chip" aria-pressed={to === value} disabled={value < range[0] || value > range[1]} onclick={() => choose(value)}>{label}</button>
 						{/each}
 					</div>
-					<input type="range" min={range[0]} max={range[1]} step={1} aria-label="How much" bind:value={() => to, (value) => (raising = value === range[1] ? value : Math.max(range[0], Math.round(value / (d.big / 2)) * (d.big / 2)))} />
+					<div class="amount">
+						<button class="btn quiet" aria-label="{d.big} less" disabled={to === range[0]} onclick={() => choose(to - d.big)}>−</button>
+						<input type="range" min={range[0]} max={range[1]} step={1} aria-label="How much" bind:value={() => to, (value) => choose(value === range[1] ? value : Math.round(value / (d.big / 2)) * (d.big / 2))} />
+						<button class="btn quiet" aria-label="{d.big} more" disabled={to === range[1]} onclick={() => choose(to + d.big)}>+</button>
+					</div>
+					{#if top}<p class="small">{to - top} more than the bet of {top}</p>{/if}
 				</div>
 				<div class="moves">
 					<button class="btn quiet" onclick={() => (raising = null)}>Back</button>
-					<button class="btn filled" disabled={store.saving} onclick={() => { raising = null; act({ raise: to }); }}>{to === range[1] ? 'All in' : more ? 'Raise to' : 'Bet'} {to}</button>
+					<button class="btn filled" onclick={() => act({ raise: to })}>{to === range[1] ? 'All in' : top ? 'Raise to' : 'Bet'} {to}</button>
 				</div>
 			{:else}
 				<div class="moves">
-					<button class="btn quiet" disabled={store.saving} onclick={() => act({ fold: true, keys: model.partingKeys(match, me, secretFor(match.id)) })}>Fold</button>
-					<button class="btn {more && range ? 'tonal' : 'filled'}" disabled={store.saving} onclick={() => act({ call: true })}>{more === 0 ? 'Check' : more === self.chips ? `All in ${more}` : `Call ${more}`}</button>
-					{#if range}<button class="btn filled" disabled={store.saving} onclick={() => (raising = range[0])}>{model.highest(d) ? 'Raise' : 'Bet'}</button>{/if}
+					<button class="btn quiet" onclick={() => act({ fold: true, keys: model.partingKeys(match, me, secretFor(match.id)) })}>Fold</button>
+					<button class="btn {more && range ? 'tonal' : 'filled'}" onclick={() => act({ call: true })}>{more === 0 ? 'Check' : more === self.chips ? `All in ${more}` : `Call ${more}`}</button>
+					{#if range}<button class="btn filled" onclick={() => (raising = { to: range[0], when })}>{model.highest(d) ? 'Raise' : 'Bet'}</button>{/if}
 				</div>
 			{/if}
 		{/if}
@@ -246,7 +244,7 @@
 	}
 	.in {
 		display: inline-flex;
-		animation: deal 0.4s var(--spring);
+		animation: deal 0.4s var(--spring) backwards;
 	}
 	.mine {
 		display: flex;
@@ -282,8 +280,24 @@
 	.raise .chip:disabled {
 		opacity: 0.4;
 	}
+	.raise p {
+		text-align: center;
+	}
+	.amount {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.amount .btn {
+		flex: none;
+		width: 3rem;
+		min-height: 3rem;
+		padding: 0;
+		font-size: 1.375rem;
+	}
 	input[type='range'] {
-		width: 100%;
+		flex: 1;
+		min-width: 0;
 		height: 2rem;
 		accent-color: var(--primary);
 	}

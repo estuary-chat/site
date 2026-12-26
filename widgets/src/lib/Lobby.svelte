@@ -4,7 +4,7 @@
 	import Dialog from './Dialog.svelte';
 	import Icon from './Icon.svelte';
 	import Share from './Share.svelte';
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { newId } from './check.ts';
 	import type { IconName } from './icons.ts';
 	import type { GameModel, GameOp, Games, Match, Result, Seat, Started } from './matches.ts';
@@ -36,6 +36,7 @@
 	}
 	let { store, room, me, title, icon, model, rules, lateLabel, options, board, order = (match) => match.pl, badge, seated = false, promise, heading, status }: Props = $props();
 	const { game, isLate } = $derived(model);
+	const mayOpen = $derived(!store.readOnly && model.hasRoom(store.view, me));
 
 	const games = $derived(store.view.games);
 	const mine = (item: Match<D, O, R>) => item.pl.includes(me);
@@ -51,10 +52,22 @@
 	let showingRules = $state(false);
 	let chosen = $state<Partial<O>>({});
 
+	const QUIET = 20_000;
 	let now = $state(Date.now());
 	$effect(() => {
 		const timer = setInterval(() => (now = Date.now()), 10_000);
 		return () => clearInterval(timer);
+	});
+
+	/* Nothing has happened for a while: the client may have missed something, so it's read again, ever less often. */
+	let quiet = { since: 0, next: 0, wait: QUIET };
+	$effect(() => {
+		if (match?.st !== 'on' || turnOf(match) === me) return;
+		if (quiet.since !== match.last) quiet = { since: match.last, next: now + QUIET, wait: QUIET };
+		if (now < quiet.next || document.visibilityState !== 'visible') return;
+		quiet.wait *= 2;
+		quiet.next = now + quiet.wait;
+		untrack(() => store.refresh());
 	});
 
 	const send = (t: 'leave' | 'start' | 'del' | 'quit') => match && store.dispatch({ t, id: match.id });
@@ -118,9 +131,10 @@
 			<h1>{title}</h1>
 			<button class="icon" aria-label="How to play" onclick={() => (showingRules = true)}><Icon name="info" size={24} /></button>
 			{#if games.length}
-				<button class="btn filled" disabled={store.readOnly} onclick={startNew}><Icon name="add" /> New game</button>
+				<button class="btn filled" disabled={!mayOpen} onclick={startNew}><Icon name="add" /> New game</button>
 			{/if}
 		</header>
+		{#if !mayOpen && !store.readOnly}<p class="small">You can open another game once one of these is over.</p>{/if}
 		{#each sections as [name, items] (name)}
 			<section>
 				<h2>{name}</h2>
@@ -181,6 +195,7 @@
 					{:else if mayJoin(match)}
 						<button class="btn filled" onclick={() => join(match)}>Join</button>
 					{/if}
+					{#if match.by !== me && !store.readOnly && room.isModerator(me)}<button class="btn text" onclick={() => send('del')}>Cancel game</button>{/if}
 				</div>
 			</div>
 		{:else}
@@ -191,7 +206,7 @@
 						<b>{result(match)}</b>
 						{match.res.why ? reasons[match.res.why] : ''}
 					</p>
-					<button class="btn filled" disabled={store.readOnly} onclick={startNew}>New game</button>
+					<button class="btn filled" disabled={!mayOpen} onclick={startNew}>New game</button>
 				</div>
 			{/if}
 			{#if !seated}

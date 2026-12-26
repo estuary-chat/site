@@ -5,6 +5,7 @@
 	import Players from '../lib/Players.svelte';
 	import Switch from '../lib/Switch.svelte';
 	import { RANKS, SUITS, JOKER, rankOf, suitOf } from '../lib/cards.ts';
+	import { doDuties } from '../lib/duties.svelte.ts';
 	import { secretOf } from '../lib/local.ts';
 	import type { Seat } from '../lib/matches.ts';
 	import type { AppProps } from '../lib/types.ts';
@@ -19,18 +20,8 @@
 	const isHere = (match: model.Playing) => match.k?.[me] === model.promiseOf(secretFor(match.id));
 
 	/* What this app does by itself, in every game: showing the user's cards once someone has won. */
-	let done = '';
-	$effect(() => {
-		if (store.saving || store.readOnly) return;
-		for (const match of store.view.games) {
-			const move = match.st === 'on' ? model.duty(match, me, secretFor(match.id)) : null;
-			const what = `${match.id} ${match.st !== 'open' && match.d.deal}`;
-			if (!move || what === done || match.st === 'open' || !isHere(match)) continue;
-			done = what;
-			store.dispatch({ t: 'also', id: match.id, ...move });
-			return;
-		}
-	});
+	// svelte-ignore state_referenced_locally
+	doDuties(store, () => me, (match: model.Playing) => (isHere(match) ? model.duty(match, me, secretFor(match.id)) : null));
 
 	let bySuit = $state(false);
 	/** The chosen card's place in the hand as it's shown, and in which deal and turn. */
@@ -69,6 +60,12 @@
 		const waiting = d.seats.findIndex((seat) => model.isIn(seat) && seat.points === null);
 		if (d.st === 'show') return `Waiting for ${name(pl[waiting])}'s cards`;
 		return `${o.goal === 'one' ? '' : `Deal ${d.deal}${o.goal === 'three' ? ' of 3' : ''} · `}${d.wild === null ? 'No jokers' : `Jokers are the ${RANKS[d.wild]}s`}`;
+	}
+	/** How the deal before went, for those who weren't there at its end. */
+	function before({ d, pl }: model.Playing) {
+		if (!d.before) return '';
+		const points = d.before.points[pl.indexOf(me)];
+		return `Last deal: ${name(pl[d.before.winner])} won${points ? `, and you got ${points} points` : ''}.`;
 	}
 	/** What someone did with the open pile, which the others like to know. */
 	function did({ d, pl }: model.Playing, user: string) {
@@ -125,6 +122,7 @@
 	</Players>
 
 	{#if d.st === 'play'}
+		{#if d.before && !self?.log.length}<p class="small">{before(match)}</p>{/if}
 		<div class="felt">
 			<button class="pile" class:ready={myTurn && !d.drew} disabled={!myTurn || d.drew || store.saving} onclick={() => act({ draw: 'closed' })}>
 				<span class="stack"><Card width="3.5rem" /></span><span>Closed</span>

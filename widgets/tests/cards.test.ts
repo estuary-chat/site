@@ -121,7 +121,7 @@ function table(players: number, o: Partial<poker.Options> = {}) {
 	const look = (seat: number) => peek(match().d.deck, people[seat], secrets[people[seat]], poker.placesOf(match(), seat));
 	people.forEach((user, seat) => send(user, { t: seat ? 'join' : 'new', id, o, k: poker.promiseOf(secrets[user]) }));
 	send(people[0], { t: 'start', id });
-	return { people, id, send, match, settle, act, fold, look, wait: (ms: number) => (ts += ms), total: () => match().d.seats.reduce((sum, seat) => sum + seat.chips + seat.put, 0) };
+	return { people, secrets, id, send, match, settle, act, fold, look, wait: (ms: number) => (ts += ms), total: () => match().d.seats.reduce((sum, seat) => sum + seat.chips + seat.put, 0) };
 }
 
 for (const players of [2, 3, 4])
@@ -222,18 +222,87 @@ test('poker: when someone disappears, their chips stay and the others go on', ()
 });
 
 test('poker: side pots', () => {
+	let chips: number[] = [];
 	const share = (put: number[], holes: (string | null)[], board = '2c 7d 9h Js Kd') => {
 		const game = table(put.length);
 		const match = game.match();
 		Object.assign(match.d, { st: 'show', board: cards(board), button: 0 });
 		match.d.seats.forEach((seat, i) => Object.assign(seat, { chips: 0, put: put[i], in: holes[i] !== null, cards: holes[i] === null ? null : cards(String(holes[i])) }));
 		poker.settle(match);
+		chips = match.d.seats.map((seat) => seat.chips);
 		return match.d.ended?.won;
 	};
 	assert.deepEqual(share([100, 300, 300], ['Ks Kh', 'As Ad', '3c 4c']), [300, 400, 0], 'the best hand was all in for less');
 	assert.deepEqual(share([100, 100, 100], ['Ah Qh', 'Ac Qc', '3c 4c']), [150, 150, 0], 'split');
 	assert.deepEqual(share([50, 101, 101], [null, 'Ah Qh', 'Ac Qc']), [0, 126, 126]);
 	assert.deepEqual(share([51, 100, 100], [null, 'Ah Qh', 'Ac Qc']), [0, 126, 125], 'the odd chip');
-	assert.deepEqual(share([500, 200], ['3c 4c', 'As Ad']), [300, 400], 'what nobody matched comes back');
+	assert.deepEqual([share([500, 200], ['3c 4c', 'As Ad']), chips], [[0, 400], [300, 400]], 'what nobody matched comes back, and is not won');
+	assert.deepEqual([share([500, 200], ['As Ad', '3c 4c']), chips], [[400, 0], [700, 0]]);
 	assert.deepEqual(share([300, 100, 200], [null, '3c 4c', 'As Ad']), [0, 0, 600], 'more than anyone left put in');
+	const ended = (won: number[], back = false) => poker.winners({ won, hands: [], void: back });
+	assert.deepEqual([ended([0, 400]), ended([100, 0, 600]), ended([50, 50], true)], [[1], [2, 0], []]);
+});
+
+test('poker: a raise is for as much as was asked, and what nobody called is not won', () => {
+	const game = table(3);
+	const { match, people } = game;
+	game.settle();
+	const { button } = match().d;
+	const [small, big] = [(button + 1) % 3, (button + 2) % 3];
+	assert.deepEqual(match().d.seats.map((seat) => seat.did), [0, 1, 2].map((seat) => (seat === button ? '' : 'Blind')));
+	assert.equal(match().d.before, null);
+	assert.deepEqual(poker.raises(match().d, button), [40, 1000]);
+	game.act(people[button], { raise: 100 });
+	assert.deepEqual([match().d.seats[button].bet, match().d.seats[button].chips, match().d.seats[button].did], [100, 900, 'Raise to 100']);
+	assert.deepEqual([poker.toCall(match().d, small), poker.raises(match().d, small)], [90, [180, 1000]]);
+	game.act(people[small], { call: true });
+	game.act(people[big], { call: true });
+	game.settle();
+	assert.ok(match().d.seats.every((seat) => seat.did === '' && seat.bet === 0), 'a new street');
+	game.act(people[small], { raise: 700 });
+	game.fold(people[big]);
+	game.fold(people[button]);
+	assert.deepEqual([match().d.ended?.won[small], match().d.seats[small].chips], [300, 1200]);
+	game.send(people[0], { t: 'also', id: game.id, go: 1 });
+	game.settle();
+	assert.deepEqual(match().d.before, { seats: [small], won: 300, hand: null });
+});
+
+test('poker: when nobody can bet any more, the rest of the cards come at once', () => {
+	const game = table(2);
+	const { match, people } = game;
+	[1600, 400].forEach((chips, seat) => (match().d.seats[seat].chips = chips));
+	game.settle();
+	const first = match().d.turn;
+	const range = poker.raises(match().d, first);
+	game.act(people[first], { raise: Number(range?.[1]) });
+	game.act(people[1 - first], { call: true });
+	assert.deepEqual([match().d.st, match().d.street], ['turn', 3]);
+	let changes = 0;
+	while (match().d.st !== 'over') {
+		const user = people.find((user) => poker.duty(match(), user, game.secrets[user]));
+		assert.ok(user && changes++ < 4, 'the shared cards, and then the hands');
+		game.send(user, { t: 'also', id: game.id, ...poker.duty(match(), user, game.secrets[user]) });
+	}
+	const { ended, board } = match().d;
+	assert.ok(ended && board.length === 5 && ended.hands.every(Boolean));
+	assert.equal(ended.won[0] + ended.won[1], 800, 'what the other could match');
+	assert.equal(match().d.seats[0].chips, 1200 + ended.won[0]);
+});
+
+test('poker: leaving while the cards are shuffled', () => {
+	const game = table(3, { wait: 1 });
+	const { match, people, id } = game;
+	const [first, second, third] = people;
+	game.wait(61_000);
+	game.send(second, { t: 'late', id, n: match().n });
+	assert.deepEqual([match().d.st, match().d.deck.who], ['deck', [second, third]], 'a new deck, without who is away');
+	game.send(second, { t: 'quit', id });
+	assert.deepEqual([match().st, match().d.st, match().d.ended], ['on', 'over', null], 'only one there');
+	assert.throws(() => game.send(third, { t: 'also', id, go: 1 }));
+	game.send(first, { t: 'also', id, back: true });
+	game.send(third, { t: 'also', id, go: 1 });
+	game.settle([first, third]);
+	assert.deepEqual([match().d.st, match().d.deck.who], ['bet', [first, third]]);
+	assert.equal(game.total(), 3000);
 });

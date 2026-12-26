@@ -55,6 +55,14 @@ export interface Ended {
 	hands: (number[] | null)[];
 	/** Taken back: a card was missing or wrong. */
 	void: boolean;
+	/** Whoever left, when that's why. */
+	gone?: number[];
+}
+/** What's told of the hand before: who won it and how much, and the best hand, if any was shown. */
+export interface Before {
+	seats: number[];
+	won: number;
+	hand: number[] | null;
 }
 export interface Data {
 	seats: Seat[];
@@ -76,6 +84,8 @@ export interface Data {
 	/** The least a raise has to add. */
 	raise: number;
 	ended: Ended | null;
+	/** Games from before there was any lack it. */
+	before?: Before | null;
 }
 export type Move =
 	| { fold: true; keys: Record<string, string> }
@@ -99,6 +109,10 @@ const present = (d: Data) => d.seats.map((_, seat) => seat).filter((seat) => !d.
 const inHand = (d: Data) => d.seats.map((_, seat) => seat).filter((seat) => d.seats[seat].in);
 export const pot = (d: Data) => d.seats.reduce((sum, seat) => sum + seat.put, 0);
 export const highest = (d: Data) => Math.max(...d.seats.map((seat) => seat.bet));
+/** Who won a hand and how much, the most first; those who only got their own bet back didn't. */
+export function winners({ won, void: back }: Ended): Before['seats'] {
+	return back ? [] : won.flatMap((sum, seat) => (sum > 0 ? [seat] : [])).sort((a, b) => won[b] - won[a]);
+}
 export const toCall = (d: Data, seat: number) => Math.min(highest(d) - d.seats[seat].bet, d.seats[seat].chips);
 /** The least one may raise to, and the most; null if they can only call. */
 export function raises(d: Data, seat: number): [least: number, most: number] | null {
@@ -147,12 +161,15 @@ function deal(match: Playing) {
 	const dealt = (seat: number) => d.deck.who.includes(match.pl[seat]);
 	d.seats.forEach((each, seat) => Object.assign(each, { in: dealt(seat), said: false, bet: 0, put: 0, did: '', cards: null }));
 	d.button = after(d, d.button, dealt);
-	Object.assign(d, { st: 'bet', street: 0, board: [], raise: d.big, ended: null });
+	const [first] = d.ended ? winners(d.ended) : [];
+	const before: Before | null = d.ended && first !== undefined ? { seats: winners(d.ended).filter((seat) => d.ended?.won[seat] === d.ended?.won[first]), won: d.ended.won[first], hand: d.ended.hands[first] } : null;
+	Object.assign(d, { st: 'bet', street: 0, board: [], raise: d.big, ended: null, before });
 	// With two, the button has the small blind and bets first.
 	const small = d.deck.who.length === 2 ? d.button : after(d, d.button, dealt);
 	const big = after(d, small, dealt);
 	put(d, small, d.big / 2);
 	put(d, big, d.big);
+	for (const seat of [small, big]) d.seats[seat].did = d.seats[seat].chips ? 'Blind' : 'All in';
 	d.next = present(d).length > 1 ? deckFor(match) : null;
 	d.turn = big;
 	onward(match);
@@ -169,11 +186,15 @@ function onward(match: Playing) {
 		d.turn = after(d, d.turn, waiting);
 		return;
 	}
-	for (const each of d.seats) Object.assign(each, { bet: 0, said: false });
+	for (const each of d.seats) {
+		Object.assign(each, { bet: 0, said: false });
+		if (each.in && each.chips > 0) each.did = '';
+	}
 	d.raise = d.big;
 	if (d.street === 3) d.st = 'show';
 	else {
-		d.street++;
+		// All that's left to come at once, when nobody can bet any more.
+		d.street = left.filter(canBet(d)).length > 1 ? d.street + 1 : 3;
 		d.st = 'turn';
 	}
 	unlock(match);
@@ -212,6 +233,13 @@ function unlock(match: Playing) {
 export function settle(match: Playing) {
 	const { d } = match;
 	const left = inHand(d);
+	// What nobody matched goes back first: it was never at stake, so it isn't won.
+	const [most, second] = d.seats.map((each) => each.put).sort((a, b) => b - a);
+	const over = d.seats.find((each) => each.in && each.put === most);
+	if (over && most > second) {
+		over.chips += most - second;
+		over.put = second;
+	}
 	const won = d.seats.map(() => 0);
 	const hands = d.seats.map(({ cards, in: playing }) => (playing && cards ? best([...cards, ...d.board]).value : null));
 	let done = 0;
@@ -239,7 +267,7 @@ function takeBack(match: Playing, gone: number[]) {
 	const lost = gone.reduce((sum, seat) => sum + d.seats[seat].put, 0);
 	const to = left.length ? left : gone;
 	to.forEach((seat, i) => (won[seat] += Math.floor(lost / to.length) + (i < lost % to.length ? 1 : 0)));
-	finish(match, { won, hands: d.seats.map(() => null), void: true });
+	finish(match, { won, hands: d.seats.map(() => null), void: true, gone });
 }
 
 function finish(match: Playing, ended: Ended) {
@@ -426,10 +454,14 @@ function leave(match: Playing, seat: number) {
 	drop(match, seat);
 	const user = match.pl[seat];
 	if (match.res) return;
+	const enough = present(d).length > 1;
 	// Decks they were to shuffle are no use now.
-	if (d.next?.who.includes(user)) d.next = present(d).length > 1 ? deckFor(match) : null;
-	if (d.st === 'deck' && present(d).length > 1) d.deck = deckFor(match);
+	if (d.next?.who.includes(user)) d.next = enough ? deckFor(match) : null;
+	if (d.st !== 'deck') return;
+	if (enough) d.deck = deckFor(match);
+	// Nobody to deal to, until someone's back.
+	else Object.assign(d, { st: 'over', ended: null });
 }
 
 const table = matches(game);
-export const { initial, reduce, isLate } = table;
+export const { initial, reduce, isLate, hasRoom } = table;

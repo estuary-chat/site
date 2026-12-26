@@ -46,8 +46,10 @@
 			chat's and the message's ids, and an id that Google's Firebase gave to Estuary on your phone.
 			Our server passes them to Firebase Cloud Messaging to wake your phone, which then fetches the
 			message from your homeserver. It stores nothing and keeps no logs of these. With UnifiedPush,
-			the distributor app you chose (like ntfy) and its server do this instead; with the background
-			connection, there is no push. WhatsApp never uses push.
+			the distributor app you chose (like ntfy) and its server do this instead. If that server can't
+			take Matrix pushes itself, they go through UnifiedPush's public gateway
+			(matrix.gateway.unifiedpush.org), which then sees those ids. With the background connection,
+			there is no push. WhatsApp never uses push.
 		</li>
 		<li>
 			Google Play and the Microsoft Store may collect information about installs and crashes, under
@@ -67,7 +69,8 @@
 	</p>
 	<p>
 		When you open Add widget, Estuary loads the list of our own widgets from this website. The request
-		says nothing about you, your account or the room.
+		says nothing about you, your account or the room. Like any visit to a website, it shows our server
+		your IP address, which we don't keep.
 	</p>
 
 	<h2>New versions</h2>
@@ -147,7 +150,9 @@
 		The room widgets on this website keep what you do in the chat room itself and ask no one else for
 		anything, with one exception: when you add a song to a shared playlist, your browser asks YouTube
 		for its name, so YouTube sees your IP address, under
-		<a href="https://policies.google.com/privacy">Google's privacy policy</a>.
+		<a href="https://policies.google.com/privacy">Google's privacy policy</a>. A few things stay only
+		on your device: some of your settings, the numbers you mark in Tambola, and the secrets that your
+		cards in poker and Rummy come from.
 	</p>
 
 	<h2>Changes and contact</h2>

@@ -209,7 +209,9 @@ test('rummy: dropping, going missing, and coming back', () => {
 	game.wait(301_000);
 	late();
 	assert.deepEqual([game.match().d.st, game.match().d.winner, game.match().d.seats[third].score], ['over', second, 20]);
+	const { points } = game.match().d.seats[third];
 	game.also(second, { go: 1 });
+	assert.deepEqual([game.match().d.before?.winner, game.match().d.before?.points[third]], [second, points], 'told in the next deal');
 	assert.ok(game.match().d.seats[third].dropped, 'not waited for');
 	assert.throws(() => game.also(second, { back: true }));
 	game.also(third, { back: true });

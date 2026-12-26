@@ -104,4 +104,4 @@ export const game: Game<Data, Options> = {
 };
 
 const table = matches(game);
-export const { initial, reduce, isLate } = table;
+export const { initial, reduce, isLate, hasRoom } = table;

@@ -64,6 +64,8 @@ export function reduce(state: State, op: Raw, { sender }: Meta) {
 		case 'move':
 			item.o = whole(op.o, -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER);
 			state.items.sort(byOrder);
+			// No room left between two of them: all get new numbers.
+			if (state.items.some((other, i) => i > 0 && other.o - state.items[i - 1].o < 2)) state.items.forEach((other, i) => (other.o = (i + 1) * GAP));
 			break;
 		case 'del':
 			state.items = state.items.filter((other) => other !== item);
