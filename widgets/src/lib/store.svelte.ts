@@ -5,26 +5,33 @@ import type { Host, Message, Meta, Model, Raw, RoomEvent } from './types.ts';
 /*
  * A widget's data, kept in the room itself.
  *
- *   state event (type, widget's id)  { v, root, snap: [ids], prev }   where the data is
+ *   state event (type, widget's id)  { v, root, snap: [ids], prev, joined }   where the data is
  *   root (message)
- *    ├─ snapshot, in pieces (message, related to the root)            the data up to then
- *    └─ changes (messages, related to the root)                       everything since
+ *    ├─ snapshot, in pieces (messages, related to the root)           the data up to then
+ *    ├─ changes (messages, related to the root)                       everything since
+ *    └─ note (message, related to the root)  { root, snap, … }        where the data went from here
  *
  * The state event is always at hand and /relations is asked of the server, so opening a widget
  * never depends on how much of the timeline the client has synced. Now and then someone who may
- * change the room's state starts a new root with a fresh snapshot ("compacting"), so there's never
+ * change the room's state moves the data to a new root with a fresh snapshot, so there's never
  * much to read, and people who joined since can read it in encrypted rooms.
  *
- * Trust: anyone can send events by hand. A snapshot counts only when the state event names it, and
- * the server lets only trusted people set that. Every change goes through the widget's `reduce`,
- * which checks it (throwing, or leaving the state alone, ignores it); `sender` can't be forged.
+ * Moving: a widget that's open may never hear that the state event changed (Estuary up to 0.11.1
+ * says so in its own way, see host.ts, and any client can miss it). If it went on with the old root
+ * and moved the data from there, everyone would be back where it was left. So the old root says
+ * itself where the data went, among the changes everyone reads, and that counts over the state
+ * event. Whoever moves the data reads it from the server first. And nobody returns to a root they left.
+ *
+ * Trust: anyone can send events by hand. A snapshot counts only when the state event names it, which
+ * the server lets only trusted people set, or a note by someone who may set that. Every change goes
+ * through the widget's `reduce`, which checks it (throwing ignores it); `sender` can't be forged.
  *
  * Order: everyone has to take the changes in the same order, the room's, or two that cross would
  * leave people with different data. So one's own counts once it comes back from the room, too.
  */
 
 export const RELATION = 'chat.estuary.widget';
-const COMPACT_AFTER = 150;
+const MOVE_AFTER = 150;
 /** Characters of snapshot per event: well under Matrix's 64 KB, encrypted (×1.4) and in UTF-8. */
 const PIECE = 12_000;
 const MAX_PAGES = 40;
@@ -33,6 +40,13 @@ const OVERLAP = 50;
 const MAX_OP = 16_000;
 /** How long to wait for one's own change to come back from the room (ms). */
 const ECHO = 8000;
+/** So many changes in a row that don't fit: something before them is missing here. */
+const MISFITS = 3;
+/** How recent a change is that the server may not give back yet (ms). */
+const FRESH = 60_000;
+/** How soon everything is read again when something seems missing (ms), and at most how much later while that doesn't help. */
+const SOON = 1000;
+const LATER = 60_000;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -47,26 +61,30 @@ interface Item<Op> {
 	byItself: boolean;
 }
 
-/** Where the data is: what the state event says. */
+/** Where the data is: what the state event says, or a note in the root before. */
 interface Pointer {
 	root: string;
 	prev?: string;
 	snap: string[];
 	sender: string;
-	ts: number;
+	/** Whoever joined up to then can read it. */
+	covers: number;
 }
 
 function pointerIn(event?: RoomEvent): Pointer | null {
-	const { root, prev, snap } = event?.content ?? {};
+	const { root, prev, snap, joined } = event?.content ?? {};
 	if (!event || typeof root !== 'string' || !root) return null;
 	return {
 		root,
 		prev: typeof prev === 'string' && prev ? prev : undefined,
 		snap: Array.isArray(snap) ? snap.filter((id) => typeof id === 'string') : [],
 		sender: event.sender,
-		ts: event.origin_server_ts ?? 0
+		covers: Math.max(event.origin_server_ts ?? 0, typeof joined === 'number' ? joined : 0)
 	};
 }
+
+/** What tells a change from others: a second try has the same. */
+const uniqueOf = ({ sender, content }: RoomEvent) => `${sender} ${content?.u}`;
 
 export class Store<State, Op extends object> {
 	/** loading, ready, waiting (nobody has set it up), locked (from before you joined), failed */
@@ -83,12 +101,17 @@ export class Store<State, Op extends object> {
 	#model: Model<State>;
 	#type: string;
 	#pointer: Pointer | null = null;
+	/** Roots the data has been moved from. */
+	#left = new Set<string>();
 	#seen = new Set<string>();
-	#order: string[] = [];
+	/** The changes since the snapshot, in order. */
+	#log: RoomEvent[] = [];
+	/** How many of the last changes didn't fit. */
+	#misfits = 0;
 	#early: RoomEvent[] | null = null;
 	#sending: Promise<void> = Promise.resolve();
 	#loadedAt = 0;
-	#compacting = false;
+	#moving = false;
 	#again = false;
 	/** For each event sent that hasn't come back yet, what to do then. */
 	#awaited = new Map<string, () => void>();
@@ -106,7 +129,7 @@ export class Store<State, Op extends object> {
 		host.onEvent((event) => this.#receive(event));
 		host.onState((event) => {
 			const pointer = event.type === type && event.state_key === host.widgetId && pointerIn(event);
-			if (pointer) this.#reloadSoon(pointer.root);
+			if (pointer) this.#moved(pointer);
 		});
 	}
 
@@ -146,25 +169,33 @@ export class Store<State, Op extends object> {
 			return;
 		}
 		await this.#holding(async () => {
-			const pointer = await this.#stated();
+			const pointer = await this.#where();
 			if (pointer) await this.#read(pointer);
 			else if (this.#room.canSetUp(this.me)) await this.#startRoot(this.#model.initial(), null);
 			else this.status = 'waiting';
 		}).catch((error) => {
 			console.error('Loading failed', error);
 			if (this.status !== 'ready') this.status = 'failed';
+			this.#doubt();
 		});
+		if (this.status === 'locked') this.#doubt();
 		if (this.#again) {
 			this.#again = false;
 			return this.load();
 		}
-		this.#compactIfDue();
+		this.#moveIfDue();
 	}
 
 	/** What the room's state says now. */
 	async #stated() {
 		const [event] = await this.#host.state(this.#type, this.#host.widgetId);
 		return pointerIn(event);
+	}
+
+	/** Where the data is as far as one knows: what the room's state says, unless the data has left there. */
+	async #where() {
+		const stated = await this.#stated();
+		return this.#pointer && (!stated || this.#left.has(stated.root)) ? this.#pointer : stated;
 	}
 
 	/** Runs `work`, which replaces the data; events that come meanwhile are taken after it. */
@@ -187,9 +218,26 @@ export class Store<State, Op extends object> {
 	}
 
 	#reloading: ReturnType<typeof setTimeout> | undefined;
-	#reloadSoon(root: string) {
+	/** The data went to `to`, someone says: it's read there, unless that's old news. */
+	#moved({ root }: Pointer) {
+		if (this.#left.has(root)) return;
 		clearTimeout(this.#reloading);
 		this.#reloading = setTimeout(() => root !== this.#pointer?.root && this.load(), 300);
+	}
+
+	#doubting: ReturnType<typeof setTimeout> | undefined;
+	#doubted = 0;
+	#patience = SOON;
+	/** Something seems to be missing: everything is read again soon, but ever less often while that doesn't help. */
+	#doubt() {
+		if (this.#doubting) return;
+		if (Date.now() - this.#doubted > 5 * LATER) this.#patience = SOON;
+		this.#doubting = setTimeout(() => {
+			this.#doubting = undefined;
+			this.#doubted = Date.now();
+			this.load();
+		}, this.#patience);
+		this.#patience = Math.min(2 * this.#patience, LATER);
 	}
 
 	/** Back after a while: the client may have skipped events in between. */
@@ -197,8 +245,8 @@ export class Store<State, Op extends object> {
 		if (Date.now() - this.#loadedAt > 30_000) this.load();
 	}
 
-	async #read(pointer: Pointer) {
-		const { root, snap, prev } = pointer;
+	/** Everything at a root, oldest first; null if it's from before the user joined, which the server doesn't show in some rooms. */
+	async #all({ root, covers }: Pointer): Promise<RoomEvent[] | null> {
 		const events: RoomEvent[] = [];
 		let from: string | undefined;
 		let page = 0;
@@ -207,39 +255,68 @@ export class Store<State, Op extends object> {
 			try {
 				result = await this.#host.relations(root, RELATION, from);
 			} catch (error) {
-				// The server doesn't show people events from before they joined (some rooms' setting).
-				if (page === 0 && (this.#room.members.get(this.me)?.origin_server_ts ?? 0) > pointer.ts) {
-					this.status = 'locked';
-					return;
-				}
+				if (page === 0 && (this.#room.members.get(this.me)?.origin_server_ts ?? 0) > covers) return null;
 				throw error;
 			}
 			events.push(...result.events);
 			from = result.next;
 		} while (from && ++page < MAX_PAGES);
+		return events.reverse();
+	}
 
-		const byId = new Map(events.map((item) => [item.event_id, item]));
+	/** Where the data went from `root`, if `events` say so. When two people moved it at once, everyone takes the same one. */
+	#movedFrom(root: string | undefined, events: RoomEvent[]): Pointer | null {
+		const [first] = events
+			.filter((event) => event.content?.k === 'moved' && event.content.r === root && pointerIn(event) && this.#room.canSetUp(event.sender))
+			.sort((a, b) => a.origin_server_ts - b.origin_server_ts || (a.event_id < b.event_id ? -1 : 1));
+		return pointerIn(first);
+	}
+
+	/** Reads the data at `pointer`, or where it has gone since. */
+	async #read(pointer: Pointer): Promise<void> {
+		const been = new Set<string>();
+		let events: RoomEvent[] | null;
+		let crossed: RoomEvent[];
+		for (;;) {
+			const { root, prev } = pointer;
+			been.add(root);
+			[events, crossed] = await Promise.all([
+				this.#all(pointer),
+				prev ? this.#host.relations(prev, RELATION, undefined, OVERLAP).then((page) => page.events.reverse(), (): RoomEvent[] => []) : []
+			]);
+			// The root before has the say about where it went, then this one.
+			const next = [this.#movedFrom(prev, crossed), this.#movedFrom(root, events ?? [])].find((to) => to && !been.has(to.root));
+			if (!next) break;
+			pointer = next;
+		}
+
+		const { root, prev, snap, sender } = pointer;
+		const byId = new Map(events?.map((item) => [item.event_id, item]));
 		const pieces = snap
 			.map((id) => byId.get(id))
-			.map((piece) => (piece?.sender === pointer.sender ? piece.content?.d : null))
+			.map((piece) => (piece?.sender === sender ? piece.content?.d : null))
 			.filter((piece) => typeof piece === 'string');
-		if (!snap.length || pieces.length !== snap.length) {
+		if (!events || !snap.length || pieces.length !== snap.length) {
+			// The keys to it may still be on their way. What's here stays until then.
+			if (this.status === 'ready') throw new Error("The data can't be read where it is now");
 			this.status = 'locked';
 			return;
 		}
 		// Trusted as it is: only someone who may change the room's state can have it count.
 		const { state, seen }: { state: State; seen: string[] } = JSON.parse(pieces.join(''));
 
+		const had = this.#log;
 		this.#pointer = pointer;
+		for (const old of [...been, prev]) if (old && old !== root) this.#left.add(old);
 		this.#seen = new Set(seen);
-		this.#order = [];
+		this.#log = [];
+		this.#misfits = 0;
 		let current = state;
-		const apply = (item: RoomEvent) => (current = this.#applied(current, item));
-		if (prev) {
-			const crossed = await this.#host.relations(prev, RELATION, undefined, OVERLAP).catch(() => ({ events: [] as RoomEvent[] }));
-			crossed.events.reverse().forEach(apply);
-		}
-		events.reverse().forEach(apply);
+		for (const event of [...crossed, ...events]) current = this.#applied(current, event);
+		// What came a moment ago and the server doesn't give back yet, so nothing goes back a step.
+		const known = had.findLastIndex((event) => this.#seen.has(event.event_id));
+		if (known >= 0 || had[0]?.content?.r === root)
+			for (const event of had.slice(known + 1)) if (Date.now() - event.origin_server_ts < FRESH) current = this.#applied(current, event);
 		this.#confirmed = current;
 		this.status = 'ready';
 	}
@@ -251,10 +328,10 @@ export class Store<State, Op extends object> {
 		if (content?.k !== 'op' || typeof content.d !== 'string' || content.d.length > MAX_OP) return state;
 		if (content.r !== this.#pointer?.root && content.r !== this.#pointer?.prev) return state;
 		// A change sent twice (a retry whose first try did arrive) counts once.
-		const unique = `${sender} ${content.u}`;
+		const unique = uniqueOf(event);
 		if (this.#seen.has(id) || this.#seen.has(unique)) return state;
 		this.#seen.add(id).add(unique);
-		this.#order.push(id, unique);
+		this.#log.push(event);
 		let op: unknown;
 		try {
 			op = JSON.parse(content.d);
@@ -262,12 +339,20 @@ export class Store<State, Op extends object> {
 			return state;
 		}
 		const next = this.#step(state, op, { sender, id, ts: event.origin_server_ts ?? Date.now() });
+		this.#misfits = next === state ? this.#misfits + 1 : 0;
 		if (next === state && sender === this.me) this.#refused.add(unique);
 		return next;
 	}
 
 	#take(event: RoomEvent) {
-		if (this.status === 'ready') this.#confirmed = this.#applied(this.#confirmed, event);
+		if (this.status === 'ready') {
+			const before = this.#misfits;
+			this.#confirmed = this.#applied(this.#confirmed, event);
+			// Maybe one before it never came.
+			if (this.#misfits > before && event.sender !== this.me) this.#doubt();
+			const to = this.#movedFrom(this.#pointer!.root, [event]) ?? this.#movedFrom(this.#pointer!.prev, [event]);
+			if (to) this.#moved(to);
+		}
 		if (event.sender === this.me) this.#settle(event.content?.u);
 		this.#awaited.get(event.event_id)?.();
 	}
@@ -335,11 +420,11 @@ export class Store<State, Op extends object> {
 			this.#echoes ??= came;
 		}
 		this.#receive(event);
-		this.#compactIfDue();
+		this.#moveIfDue();
 		if (item.message && !this.#refused.has(`${this.me} ${item.unique}`)) this.say(item.message);
 	}
 
-	#related(k: 'op' | 'snap', root: string, more: Raw): Raw {
+	#related(k: 'op' | 'snap' | 'moved', root: string, more: Raw): Raw {
 		return { v: 1, k, r: root, ...more, 'm.relates_to': { rel_type: RELATION, event_id: root } };
 	}
 
@@ -355,27 +440,36 @@ export class Store<State, Op extends object> {
 		this.unsent = [];
 	}
 
-	#compactIfDue() {
-		if (this.status !== 'ready' || !this.#pointer || this.#compacting || !this.#room.canSetUp(this.me)) return;
-		const changes = this.#order.length / 2;
-		const joinedSince = this.#room.lastJoin() > this.#pointer.ts;
-		if (changes < COMPACT_AFTER && !joinedSince) return;
-		this.#compacting = true;
-		const { root } = this.#pointer;
+	/** Whether to move the data: a lot has changed since, or someone has joined who can't read it where it is. */
+	#isDue() {
+		if (this.status !== 'ready' || !this.#pointer || !this.#room.canSetUp(this.me)) return false;
+		return this.#log.length >= MOVE_AFTER || this.#room.lastJoin() > this.#pointer.covers;
+	}
+
+	#moveIfDue() {
+		if (this.#moving || !this.#isDue()) return;
+		this.#moving = true;
 		// At different times on different devices: the first one spares the others.
 		setTimeout(async () => {
 			try {
-				if (this.#pointer?.root === root && !this.#early && !this.busy)
-					await this.#holding(() => this.#startRoot(this.#confirmed, root));
+				if (!this.#early && !this.busy) await this.#holding(() => this.#move());
 			} catch (error) {
-				console.error('Compacting failed', error);
+				console.error('Moving the data failed', error);
+				this.#doubt();
 			}
-			this.#compacting = false;
+			this.#moving = false;
 		}, 1000 + Math.random() * 8000);
 	}
 
-	async #startRoot(state: State, prev: string | null) {
-		const seen = this.#order.slice(-2 * OVERLAP);
+	async #move() {
+		// As the server has it: what's missing here would be gone for everyone.
+		await this.#read(this.#pointer!);
+		// Someone may have done it by now. And if the last changes don't fit, one before them can't be read here.
+		if (this.#isDue() && this.#misfits < MISFITS) await this.#startRoot(this.#confirmed, this.#pointer);
+	}
+
+	async #startRoot(state: State, from: Pointer | null) {
+		const seen = this.#log.slice(-OVERLAP).flatMap((event) => [event.event_id, uniqueOf(event)]);
 		const root = await this.#host.send({ v: 1, k: 'root' });
 		const text = JSON.stringify({ state, seen });
 		const snap: string[] = [];
@@ -385,11 +479,17 @@ export class Store<State, Op extends object> {
 			if (/[\ud800-\udbff]/.test(text[end - 1])) end++;
 			snap.push(await this.#host.send(this.#related('snap', root, { d: text.slice(at, end) })));
 		}
+		const joined = this.#room.lastJoin();
+		const where = { root, snap, joined, ...(from && { prev: from.root }) };
 		// Someone else's came first: theirs stands.
-		const now = await this.#stated();
-		if (now && now.root !== prev) return this.#read(now);
-		await this.#host.sendState({ v: 1, root, snap, ...(prev && { prev }) });
+		let first: Pointer | null;
+		if (from) {
+			await this.#host.send(this.#related('moved', from.root, where));
+			first = this.#movedFrom(from.root, (await this.#host.relations(from.root, RELATION, undefined, OVERLAP)).events);
+		} else first = await this.#stated();
+		if (first && first.root !== root) return this.#read(first);
+		await this.#host.sendState({ v: 1, ...where });
 		// Read back rather than assumed: changes may have come in meanwhile.
-		await this.#read({ root, snap, prev: prev ?? undefined, sender: this.me, ts: Math.max(Date.now(), this.#room.lastJoin()) });
+		await this.#read({ root, snap, prev: from?.root, sender: this.me, covers: Math.max(Date.now(), joined) });
 	}
 }

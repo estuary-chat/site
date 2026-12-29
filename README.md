@@ -116,8 +116,10 @@ once, and it's set up for everyone.
 (`widgets/src/lib/store.svelte.ts` has the details). A small state event names a root message, and
 every change is a message related to that root, so a widget asks the server for its own events and
 never depends on how much of the timeline sliding sync brought. After 150 changes, or when someone
-has joined, a moderator's widget writes a snapshot and starts a new root. All events have the type
-`chat.estuary.widget.<name>`.
+has joined, a moderator's widget writes a snapshot and starts a new root. The old root gets a note saying
+where the data went, which everyone reads and which counts over the state event: a client may not tell
+an open widget that the state changed, and one that went on from an old root used to take everyone back
+there (fixed 2026-12-29). All events have the type `chat.estuary.widget.<name>`.
 
 **Messages:** the widgets can also post in the chat as the user (`store.say`, or a message given to
 `store.dispatch`, which goes out once the change is saved): an expense, a task given to someone, whose

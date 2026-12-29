@@ -67,9 +67,14 @@ export async function connect({ type, widgetId, parentUrl, user }: { type: strin
 	 * at first, then each change. Asking for state (`read_events`) isn't the same: it looks through
 	 * the timeline the client has, which with sliding sync may well not reach back to it. Only
 	 * older clients, without `update_state`, answer that from the current state.
+	 *
+	 * A change also comes as an event of the timeline (`send_event`), and Estuary up to 0.11.1 says it
+	 * only that way for state its sync doesn't ask for, such as the widgets' own. So that counts, too,
+	 * if it's newer: a client may show a widget old events again.
 	 */
 	const current = new Map<string, RoomEvent>();
 	const { promise: firstPush, resolve: pushed } = Promise.withResolvers<void>();
+	const isNews = (event: RoomEvent) => event.origin_server_ts > (current.get(`${event.type} ${event.state_key}`)?.origin_server_ts ?? 0);
 	const takeState = (event: RoomEvent) => {
 		current.set(`${event.type} ${event.state_key}`, event);
 		stateListeners.forEach((listener) => listener(event));
@@ -77,7 +82,7 @@ export async function connect({ type, widgetId, parentUrl, user }: { type: strin
 	answer('send_event', (event) => {
 		if (!isEvent(event)) return;
 		if (event.state_key === undefined) eventListeners.forEach((listener) => listener(event));
-		else if (!pushes) takeState(event);
+		else if (!pushes || isNews(event)) takeState(event);
 	});
 	answer('update_state', (data) => {
 		if (Array.isArray(data.state)) data.state.filter(isEvent).forEach(takeState);
