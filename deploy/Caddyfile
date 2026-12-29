@@ -37,7 +37,8 @@ estuary.devs.surf {
 	header @site {
 		# font-src: Quicksand, served from this site (/_app/immutable/assets/). script-src and
 		# connect-src: /latest-release.js, which asks GitHub's API for the app's latest release;
-		# script-src also /copy-address.js, the widget library's buttons.
+		# script-src also /copy-address.js, the widget library's buttons, and /microsoft-return.js,
+		# which says on /microsoft whether an approval worked.
 		Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src https://api.github.com; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	}
 	# The room widgets: shown in frames by Matrix clients, which can be at any address (so no

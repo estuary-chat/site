@@ -42,7 +42,7 @@
 				<Mark size={28} />
 				<span>Estuary</span>
 			</a>
-			<p>Matrix and WhatsApp, in one inbox.</p>
+			<p>Matrix, WhatsApp and email, in one inbox.</p>
 		</div>
 		<nav aria-label="Footer">
 			<a href="/#download">Download</a>
@@ -53,7 +53,9 @@
 		</nav>
 	</div>
 	<div class="wrap">
-		<p class="fine">Estuary is not affiliated with WhatsApp, Meta or the Matrix.org Foundation.</p>
+		<p class="fine">
+			Estuary is not affiliated with WhatsApp, Meta, Google, Microsoft or the Matrix.org Foundation.
+		</p>
 	</div>
 </footer>
 

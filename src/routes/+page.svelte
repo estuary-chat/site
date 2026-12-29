@@ -72,17 +72,17 @@
 		{
 			icon: 'inbox',
 			title: 'One inbox',
-			text: 'Your Matrix rooms and WhatsApp chats together, with replies, reactions, media, polls and voice notes.'
+			text: 'Your Matrix rooms, WhatsApp chats and email together. Chats have replies, reactions, media, polls and voice notes, and an email thread reads like a chat.'
 		},
 		{
 			icon: 'direct',
 			title: 'Straight to the source',
-			text: 'Estuary talks directly to your Matrix homeserver and to WhatsApp. No bridges, no servers of ours in between.'
+			text: 'Estuary talks directly to your Matrix homeserver, to WhatsApp and to your email provider. No bridges, no servers of ours in between.'
 		},
 		{
 			icon: 'calls',
 			title: 'Calls',
-			text: 'Voice and video calls on both networks, with screen sharing.'
+			text: 'Voice and video calls on Matrix and WhatsApp, with screen sharing.'
 		},
 		{
 			icon: 'private',
@@ -102,12 +102,12 @@
 	const systems = $derived(list(release.platforms.map((p) => p.name)));
 
 	const description = $derived(
-		`Estuary brings your Matrix rooms and WhatsApp chats together in one inbox, on ${systems}, without servers in between.`
+		`Estuary brings your Matrix rooms, WhatsApp chats and email together in one inbox, on ${systems}, without servers in between.`
 	);
 </script>
 
 <svelte:head>
-	<title>Estuary: Matrix and WhatsApp in one inbox</title>
+	<title>Estuary: Matrix, WhatsApp and email in one inbox</title>
 	<meta name="description" content={description} />
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content="Estuary" />
@@ -125,11 +125,11 @@
 
 <section class="hero wrap" aria-labelledby="hero-title">
 	<div class="intro">
-		<p class="eyebrow">For Matrix and WhatsApp</p>
+		<p class="eyebrow">For Matrix, WhatsApp and email</p>
 		<h1 id="hero-title">All your chats, in one inbox.</h1>
 		<p class="lead">
-			Sign in to your Matrix accounts and link WhatsApp, and they all arrive in one place. On
-			{systems}.
+			Sign in to your Matrix accounts, link WhatsApp and add your mailboxes, and they all arrive in
+			one place. On {systems}.
 		</p>
 		<div class="actions">
 			<a class="button filled" href="#download">

@@ -1,9 +1,10 @@
 # Estuary's site
 
-`https://estuary.devs.surf`: what Estuary is (`/`), the library of room widgets (`/widgets`) and the
-privacy policy (`/privacy`, the one the Google Play listing and Settings › About link to). Static:
-SvelteKit 3 with adapter-static, every page prerendered to plain HTML and CSS, with one small script
-each on the home page and the library. Caddy serves the files; there is no server code, nothing is
+`https://estuary.devs.surf`: what Estuary is (`/`), the library of room widgets (`/widgets`), how an
+organisation allows Estuary for its Microsoft 365 mailboxes (`/microsoft`) and the privacy policy
+(`/privacy`, the one the Google Play listing and Settings › About link to). Static: SvelteKit 3 with
+adapter-static, every page prerendered to plain HTML and CSS, with one small script each on the home
+page, the library and `/microsoft`. Caddy serves the files; there is no server code, nothing is
 stored and Caddy keeps no access log.
 
 The app itself is in [estuary-chat/app](https://github.com/estuary-chat/app).
@@ -65,6 +66,19 @@ Content-Security-Policy allows the script (`script-src 'self'`) and GitHub's API
 The build makes one unauthenticated request (set `GITHUB_TOKEN` to raise GitHub's limit, e.g. when
 building in CI). `build/__data.json` is the page's data from that request, which SvelteKit writes
 for any page with a server `load`; nothing reads it.
+
+## Microsoft
+
+Estuary's sign-in links to `/microsoft` (from 0.11.1), so that address has to stay. Its button opens
+Microsoft's approval page for administrators, for Estuary's registration in Microsoft Entra (the ID
+and the permissions are at the top of `src/routes/microsoft/+page.svelte`, and have to match the
+app's `rust/crates/email/src/microsoft.rs`). Microsoft sends the administrator back to `/microsoft`,
+which only works while `https://estuary.devs.surf/microsoft` is among the registration's redirect
+addresses ("Mobile and desktop applications", no slash at the end). `static/microsoft-return.js` then
+says whether it worked. Nobody signs in to this site: the address has only the organisation's ID and
+the outcome, and the script removes them.
+
+`static/.well-known/microsoft-identity-association.json` shows Microsoft that the domain is ours.
 
 ## Room widgets
 

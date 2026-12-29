@@ -5,21 +5,21 @@
 
 <article>
 	<h1>Privacy policy</h1>
-	<p class="date">Effective 26 December 2026</p>
+	<p class="date">Effective 29 December 2026</p>
 
 	<p>
-		Estuary is an app for Matrix and WhatsApp, on Android, Windows, macOS and Linux. In short:
+		Estuary is an app for Matrix, WhatsApp and email, on Android, Windows, macOS and Linux. In short:
 		<strong>we collect nothing.</strong> Estuary has no analytics, ads or trackers, and sends us
-		nothing on its own. No server of ours sees your messages or account details; the one exception is
-		a nudge that a Matrix message is waiting, described below.
+		nothing on its own. No server of ours sees your messages, mail or account details; the one
+		exception is a nudge that a Matrix message is waiting, described below.
 	</p>
 
 	<h2>Where your data goes</h2>
 	<ul>
 		<li>
-			Your messages, media and account details travel only between your device and the services you
-			sign in to: your Matrix homeservers and WhatsApp. Their own privacy policies cover what they
-			receive.
+			Your messages, mail, media and account details travel only between your device and the
+			services you sign in to: your Matrix homeservers, WhatsApp and your email providers. Their own
+			privacy policies cover what they receive.
 		</li>
 		<li>
 			Calls go through those services too: the call server your Matrix homeserver names, and
@@ -49,12 +49,41 @@
 			the distributor app you chose (like ntfy) and its server do this instead. If that server can't
 			take Matrix pushes itself, they go through UnifiedPush's public gateway
 			(matrix.gateway.unifiedpush.org), which then sees those ids. With the background connection,
-			there is no push. WhatsApp never uses push.
+			there is no push. WhatsApp and email never use push.
 		</li>
 		<li>
 			Google Play and the Microsoft Store may collect information about installs and crashes, under
 			<a href="https://policies.google.com/privacy">Google's</a> and
 			<a href="https://privacy.microsoft.com/privacystatement">Microsoft's</a> privacy policies.
+		</li>
+	</ul>
+
+	<h2>Email</h2>
+	<ul>
+		<li>
+			Estuary reads and sends your mail directly with your email provider. Mail isn't end-to-end
+			encrypted: your provider, and the providers of the people you write to, can read it.
+		</li>
+		<li>
+			To find your provider's servers when you add a mailbox, Estuary may ask your address's domain
+			and then
+			<a href="https://www.thunderbird.net/">Thunderbird</a>'s public list of mail servers. They see
+			the domain (the part after the @) and your IP address, never your address.
+		</li>
+		<li>
+			Your password is kept encrypted on your device and goes only to your provider. For a mailbox at
+			Microsoft you sign in on Microsoft's own page, so Estuary never sees your password. Microsoft
+			gives Estuary a key to read and send your mail, which is kept in the same way. You can take that
+			back at any time in your Microsoft account.
+		</li>
+		<li>
+			Pictures and anything else a mail would load from the internet stay blocked, since loading them
+			can tell the sender that you opened it. If you choose "Load pictures" for a mail, the servers
+			that have them see your IP address.
+		</li>
+		<li>
+			What you do in Estuary also happens in your mailbox: mail you read there is marked as read, and
+			mail you delete goes to the bin.
 		</li>
 	</ul>
 
@@ -92,7 +121,7 @@
 	<ul>
 		<li>
 			A report has what you wrote, Estuary's version, your system, which networks you use (Matrix,
-			WhatsApp or both) and, after a crash, where in the app it stopped.
+			WhatsApp, email) and, after a crash, where in the app it stopped.
 		</li>
 		<li>
 			Problems and ideas go to
@@ -108,8 +137,8 @@
 
 	<h2>On your device</h2>
 	<p>
-		Messages, encryption keys and settings are stored only on your device, and on Android they are
-		left out of Google's backups. Signing out of an account removes its data from the device. So does
+		Estuary keeps your messages, mail, encryption keys and settings only on your device, and on
+		Android they are left out of Google's backups. Signing out of an account removes its data from the device. So does
 		uninstalling Estuary on Android; on a computer, uninstalling can leave the data in place, so sign
 		out first if you want it gone. A backup you make in Settings › Backup holds all of it, encrypted
 		with a passphrase you choose, and goes only where you save it; we never see it.
@@ -121,7 +150,8 @@
 	<p>
 		On a computer, you can let AI apps such as Claude use Estuary (Settings › MCP server). This is off
 		unless you turn it on, only apps on the same computer that you give access can connect, and you
-		choose what they may read and do. What they read may go to the company behind that app, under its
+		choose what they may read and do. Email is left out unless you allow it separately. What they
+		read may go to the company behind that app, under its
 		own privacy policy.
 	</p>
 
