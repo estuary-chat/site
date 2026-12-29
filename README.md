@@ -237,10 +237,16 @@ Ports 80 and 443 are open in the machine's iptables (saved with netfilter-persis
 Caddy gets a certificate for each name at the top of `deploy/Caddyfile`, once the name's DNS points at
 the machine. Until then it keeps trying, and the other name isn't affected.
 
-`estuary.chat` is on Cloudflare and can go through its proxy (the orange cloud). SSH can't, so the deploy
-and the commands above use the machine's address, `129.225.98.90`; if that changes, change it here, in
-`deploy/push/README.md`, in the workflow (`SERVER`) and in the DNS of both names. With the proxy on, in
-Cloudflare's dashboard:
+`estuary.chat` has its DNS on Cloudflare, where its `A` record stays **"DNS only"** (the grey cloud), for
+privacy: Cloudflare's proxy decrypts everything, so it could read the push requests homeservers send and
+see visitors' addresses. The privacy page says that only our server gets those, and keeps none.
+
+The deploy and the commands above use the machine's address, `129.225.98.90`, so they work either way. If
+it changes, change it here, in `deploy/push/README.md`, in the workflow (`SERVER`) and in the DNS of both
+names.
+
+Should an attack ever make the proxy necessary, the privacy page has to say so first, and Cloudflare's
+dashboard needs:
 
 - SSL/TLS mode **Full (strict)**. "Flexible" makes an endless redirect, because Caddy sends http to https.
 - **Always Use HTTPS** off: Caddy does it, and its certificates are renewed over plain http.

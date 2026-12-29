@@ -42,7 +42,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }} # GitHub's API allows more requests with it
 
-      # The machine's own address: estuary.chat is Cloudflare's proxy, which SSH can't go through.
+      # The machine's own address: SSH couldn't go through Cloudflare's proxy, were it ever turned on.
       - name: Send it to the server
         shell: bash # stops when any part of the pipe fails
         env:
@@ -56,7 +56,7 @@ jobs:
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
             "ubuntu@$SERVER"
 
-      # Asks the machine itself, since Cloudflare can change pages or turn a runner away.
+      # Asks the machine itself: Cloudflare's proxy would change the pages.
       - name: Check that it's live
         run: |
           live() { curl -fsS --retry 3 --resolve "estuary.chat:443:$SERVER" "https://estuary.chat$1"; }
