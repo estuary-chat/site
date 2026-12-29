@@ -1,11 +1,11 @@
 # Estuary's site
 
-`https://estuary.devs.surf`: what Estuary is (`/`), the library of room widgets (`/widgets`), how an
-organisation allows Estuary for its Microsoft 365 mailboxes (`/microsoft`) and the privacy policy
-(`/privacy`, the one the Google Play listing and Settings › About link to). Static: SvelteKit 3 with
-adapter-static, every page prerendered to plain HTML and CSS, with one small script each on the home
-page, the library and `/microsoft`. Caddy serves the files; there is no server code, nothing is
-stored and Caddy keeps no access log.
+`https://estuary.devs.surf`, and the same at `https://estuary.chat`: what Estuary is (`/`), the
+library of room widgets (`/widgets`), how an organisation allows Estuary for its Microsoft 365
+mailboxes (`/microsoft`) and the privacy policy (`/privacy`, the one the Google Play listing and
+Settings › About link to). Static: SvelteKit 3 with adapter-static, every page prerendered to plain
+HTML and CSS, with one small script each on the home page, the library and `/microsoft`. Caddy
+serves the files; there is no server code, nothing is stored and Caddy keeps no access log.
 
 The app itself is in [estuary-chat/app](https://github.com/estuary-chat/app).
 
@@ -233,3 +233,7 @@ First setup of HTTPS (done once, 2026-12-03): `deploy/caddy-zerossl.conf` goes t
 holds `ZEROSSL_EAB_KID=…` and `ZEROSSL_EAB_HMAC=…` from a free ZeroSSL account (Developer › EAB
 credentials), so Caddy can fall back to ZeroSSL when Let's Encrypt's limits for devs.surf are hit.
 Ports 80 and 443 are open in the machine's iptables (saved with netfilter-persistent).
+
+Caddy gets a certificate for each name at the top of `deploy/Caddyfile`, once the name's DNS points at
+the machine (an `A` record with the address of `estuary.devs.surf`). Until then it keeps trying, and the
+other name isn't affected.
