@@ -1,5 +1,5 @@
 <script lang="ts">
-	const site = 'https://estuary.devs.surf';
+	const site = 'https://estuary.chat';
 	const description =
 		'How an organisation allows Estuary for its Microsoft 365 mailboxes, what Estuary can then do, and how to take it back.';
 
@@ -66,7 +66,7 @@
 	<h2>If Microsoft says you need approval</h2>
 	<p>
 		You can't change this yourself. Send your IT team the address of this page:
-		<strong class="address">estuary.devs.surf/microsoft</strong>. If Microsoft's page has a box to
+		<strong class="address">estuary.chat/microsoft</strong>. If Microsoft's page has a box to
 		request approval, you can use that instead.
 	</p>
 	<p>Personal accounts (Outlook.com, Hotmail, Live) don't need any of this.</p>

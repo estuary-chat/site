@@ -2,7 +2,7 @@
   "name": "estuary-site",
   "version": "0.4.0",
   "private": true,
-  "description": "Estuary's website (estuary.devs.surf): what Estuary is, and its privacy policy. Static: SvelteKit with adapter-static, no JavaScript in the pages.",
+  "description": "Estuary's website (estuary.chat): what Estuary is, and its privacy policy. Static: SvelteKit with adapter-static, no JavaScript in the pages.",
   "type": "module",
   "imports": {
     "#lib/*": "./src/lib/*",

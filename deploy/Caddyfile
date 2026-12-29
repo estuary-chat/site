@@ -5,11 +5,11 @@
 # so no addresses are written anywhere.
 #
 # Both names serve the same site, each with a certificate of its own. estuary.devs.surf has to stay:
-# the app, rooms' widgets, homeservers (push) and Microsoft's sign-in have its addresses.
+# the app up to 0.11.0, widgets already added to rooms, and homeservers (push) have its addresses.
 #
 # Needs /etc/caddy/zerossl.env (root, mode 600) with ZEROSSL_EAB_KID and ZEROSSL_EAB_HMAC, the
 # ZeroSSL account's EAB credentials (zerossl.com › Developer), loaded by caddy-zerossl.conf.
-estuary.devs.surf, estuary.chat {
+estuary.chat, estuary.devs.surf {
 	tls {
 		issuer acme
 		issuer acme {

@@ -8,14 +8,14 @@ others) has its own Matrix gateway.
 
 The gateway is [Sygnal](https://github.com/element-hq/sygnal) (AGPL-3.0) from its `main` branch at
 commit `2d08b11d55bdc62bc1b62cd6300146dec92b482b` (2026-12-11, after v0.17.0), run unmodified,
-on the site's machine behind Caddy at `https://estuary.devs.surf/_matrix/push/v1/notify`. It
+on the site's machine behind Caddy at `https://estuary.chat/_matrix/push/v1/notify`. It
 stores nothing and logs only warnings (no access lines, no ids, no addresses).
 
 ## Set up (once)
 
 1. In the Firebase console: Project settings › Service accounts › Generate new private key. Keep
    the JSON file off the repository and out of chat.
-2. On the machine (`ssh ubuntu@estuary.devs.surf`):
+2. On the machine (`ssh ubuntu@estuary.chat`):
 
    ```sh
    sudo apt install python3-venv
@@ -48,7 +48,7 @@ token"); a hang means the event loops are apart again (see `run-sygnal.py`):
 
 ```sh
 curl -s -w '%{http_code}
-' -X POST https://estuary.devs.surf/_matrix/push/v1/notify -H 'Content-Type: application/json'   -d '{"notification":{"event_id":"$t","room_id":"!t:example.org","devices":[{"app_id":"chat.estuary","pushkey":"x","pushkey_ts":1,"data":{}}]}}'
+' -X POST https://estuary.chat/_matrix/push/v1/notify -H 'Content-Type: application/json'   -d '{"notification":{"event_id":"$t","room_id":"!t:example.org","devices":[{"app_id":"chat.estuary","pushkey":"x","pushkey_ts":1,"data":{}}]}}'
 ```
 
 ## Upgrade

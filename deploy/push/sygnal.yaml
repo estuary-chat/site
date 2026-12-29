@@ -1,5 +1,5 @@
 # Estuary's Matrix push gateway: Sygnal (element-hq/sygnal v0.17.0, used unmodified), at
-# https://estuary.devs.surf/_matrix/push/v1/notify through Caddy. Homeservers send it a pushed
+# https://estuary.chat/_matrix/push/v1/notify through Caddy. Homeservers send it a pushed
 # message's room and event ids (Estuary registers its pushers as `event_id_only`); it hands them
 # to Firebase, which wakes the phone. Nothing is stored, and only warnings are logged: no access
 # lines, no ids, no addresses.

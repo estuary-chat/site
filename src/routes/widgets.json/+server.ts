@@ -8,7 +8,7 @@ import type { RequestHandler } from './$types';
  */
 export const prerender = true;
 
-const site = 'https://estuary.devs.surf';
+const site = 'https://estuary.chat';
 
 export const GET: RequestHandler = () =>
 	Response.json({

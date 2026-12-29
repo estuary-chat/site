@@ -42,8 +42,9 @@
 		</li>
 		<li>
 			Matrix push, on Android (Settings › Notifications). With Google's push, the default, your
-			homeserver tells Estuary's push server (estuary.devs.surf) that a message is waiting: only the
-			chat's and the message's ids, and an id that Google's Firebase gave to Estuary on your phone.
+			homeserver tells Estuary's push server (estuary.chat, or estuary.devs.surf before version
+			0.11.1) that a message is waiting: only the chat's and the message's ids, and an id that
+			Google's Firebase gave to Estuary on your phone.
 			Our server passes them to Firebase Cloud Messaging to wake your phone, which then fetches the
 			message from your homeserver. It stores nothing and keeps no logs of these. With UnifiedPush,
 			the distributor app you chose (like ntfy) and its server do this instead. If that server can't

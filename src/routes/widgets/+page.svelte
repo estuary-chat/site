@@ -2,7 +2,7 @@
 	import { GROUPS, addressFor } from '#widgets/catalog.ts';
 	import Icon from '#widgets/src/lib/Icon.svelte';
 
-	const site = 'https://estuary.devs.surf';
+	const site = 'https://estuary.chat';
 	const description =
 		'Small apps for Matrix rooms: find a time, share a checklist, split expenses, count down, or play chess, Connect 4 and Ludo. They work in Estuary and Element.';
 </script>

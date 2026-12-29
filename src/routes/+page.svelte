@@ -111,10 +111,10 @@
 	<meta name="description" content={description} />
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content="Estuary" />
-	<meta property="og:url" content="https://estuary.devs.surf/" />
+	<meta property="og:url" content="https://estuary.chat/" />
 	<meta property="og:title" content="Estuary: all your chats, in one inbox" />
 	<meta property="og:description" content={description} />
-	<meta property="og:image" content="https://estuary.devs.surf/og-image.png" />
+	<meta property="og:image" content="https://estuary.chat/og-image.png" />
 	<meta property="og:image:width" content="1024" />
 	<meta property="og:image:height" content="500" />
 	<meta property="og:image:alt" content="Estuary's icon and its name: all your chats, in one inbox." />

@@ -1,6 +1,6 @@
 # Estuary's site
 
-`https://estuary.devs.surf`, and the same at `https://estuary.chat`: what Estuary is (`/`), the
+`https://estuary.chat`, and the same at `https://estuary.devs.surf`: what Estuary is (`/`), the
 library of room widgets (`/widgets`), how an organisation allows Estuary for its Microsoft 365
 mailboxes (`/microsoft`) and the privacy policy (`/privacy`, the one the Google Play listing and
 Settings › About link to). Static: SvelteKit 3 with adapter-static, every page prerendered to plain
@@ -73,7 +73,7 @@ Estuary's sign-in links to `/microsoft` (from 0.11.1), so that address has to st
 Microsoft's approval page for administrators, for Estuary's registration in Microsoft Entra (the ID
 and the permissions are at the top of `src/routes/microsoft/+page.svelte`, and have to match the
 app's `rust/crates/email/src/microsoft.rs`). Microsoft sends the administrator back to `/microsoft`,
-which only works while `https://estuary.devs.surf/microsoft` is among the registration's redirect
+which only works while `https://estuary.chat/microsoft` is among the registration's redirect
 addresses ("Mobile and desktop applications", no slash at the end). `static/microsoft-return.js` then
 says whether it worked. Nobody signs in to this site: the address has only the organisation's ID and
 the outcome, and the script removes them.
@@ -82,7 +82,7 @@ the outcome, and the script removes them.
 
 ## Room widgets
 
-`https://estuary.devs.surf/widgets/<name>`: small apps for Matrix rooms,
+`https://estuary.chat/widgets/<name>`: small apps for Matrix rooms,
 in `widgets/`: `availability` (when can everyone make it), `checklist`, `signup` (who brings what, who
 takes which time), `qna` (questions and answers), `expenses`, `playlist` (songs on YouTube),
 `countdown`, `random` (picks people, from a list or a number), and the games `chess`, `connect4`,
@@ -195,7 +195,7 @@ SvelteKit 3 takes its configuration in `vite.config.ts` (there is no `svelte.con
 
 ## Deploy
 
-The machine (`ssh ubuntu@estuary.devs.surf`, Ubuntu; on campus Wi-Fi port 22 needs Cloudflare
+The machine (`ssh ubuntu@estuary.chat`, Ubuntu; on campus Wi-Fi port 22 needs Cloudflare
 WARP) runs Caddy from Caddy's apt repository.
 
 **Every push to `main` deploys** (`.github/workflows/deploy.yml`): GitHub tests and builds the site, sends
@@ -211,8 +211,8 @@ The workflow doesn't update these on the server:
 
 - **The script**, `/usr/local/sbin/estuary-deploy`. After changing `deploy/receive.sh`:
   ```sh
-  scp deploy/receive.sh ubuntu@estuary.devs.surf:/tmp/
-  ssh ubuntu@estuary.devs.surf 'sudo install -m 755 /tmp/receive.sh /usr/local/sbin/estuary-deploy && rm /tmp/receive.sh'
+  scp deploy/receive.sh ubuntu@estuary.chat:/tmp/
+  ssh ubuntu@estuary.chat 'sudo install -m 755 /tmp/receive.sh /usr/local/sbin/estuary-deploy && rm /tmp/receive.sh'
   ```
 - **The workflow's SSH key.** The private half is the repository's secret `DEPLOY_KEY` (Settings › Secrets
   and variables › Actions). The public half is in `/home/ubuntu/.ssh/authorized_keys`, on a line that lets
@@ -225,7 +225,7 @@ Without GitHub, from a machine that has its own access:
 
 ```sh
 npm run build
-tar -cz build -C deploy Caddyfile | ssh ubuntu@estuary.devs.surf sudo /usr/local/sbin/estuary-deploy
+tar -cz build -C deploy Caddyfile | ssh ubuntu@estuary.chat sudo /usr/local/sbin/estuary-deploy
 ```
 
 First setup of HTTPS (done once, 2026-12-03): `deploy/caddy-zerossl.conf` goes to
@@ -235,5 +235,9 @@ credentials), so Caddy can fall back to ZeroSSL when Let's Encrypt's limits for 
 Ports 80 and 443 are open in the machine's iptables (saved with netfilter-persistent).
 
 Caddy gets a certificate for each name at the top of `deploy/Caddyfile`, once the name's DNS points at
-the machine (an `A` record with the address of `estuary.devs.surf`). Until then it keeps trying, and the
-other name isn't affected.
+the machine. Until then it keeps trying, and the other name isn't affected.
+
+`estuary.chat` is on Cloudflare, where its `A` record has to be "DNS only" (the grey cloud). Through
+Cloudflare's proxy SSH doesn't connect, so nothing deploys, and pages arrive changed (it rewrites email
+links and adds a script). `estuary.devs.surf` has to stay: the app up to 0.11.0, the push settings those
+versions made on homeservers, and widgets already added to rooms have that address.

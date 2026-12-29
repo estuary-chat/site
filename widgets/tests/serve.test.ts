@@ -30,7 +30,7 @@ test('npm run dev: every address the library gives out answers', async () => {
 		// What installed apps read: these names and values have to stay.
 		const list = await fetch(`${at}/widgets.json`);
 		assert.match(list.headers.get('content-type') ?? '', /^application\/json/);
-		const site = 'https://estuary.devs.surf';
+		const site = 'https://estuary.chat';
 		assert.deepEqual(await list.json(), {
 			groups: GROUPS.map(({ title, widgets }) => ({
 				title,
