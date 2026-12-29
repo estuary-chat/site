@@ -161,7 +161,7 @@
 		</div>
 		<div>
 			<dt>Questions</dt>
-			<dd><a href="mailto:contact@sanyamseac.rf.gd">contact@sanyamseac.rf.gd</a></dd>
+			<dd><a href="mailto:help@estuary.chat">help@estuary.chat</a></dd>
 		</div>
 	</dl>
 	<p>

@@ -188,7 +188,7 @@
 	<h2>Changes and contact</h2>
 	<p>
 		If this policy changes, the new version will be posted here with a new date. Questions:
-		<a href="mailto:contact@sanyamseac.rf.gd">contact@sanyamseac.rf.gd</a>.
+		<a href="mailto:privacy@estuary.chat">privacy@estuary.chat</a>.
 	</p>
 </article>
 

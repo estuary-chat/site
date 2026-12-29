@@ -49,7 +49,7 @@
 			<a href="/widgets">Widgets</a>
 			<a href="/privacy">Privacy policy</a>
 			<a href={source}>Source code</a>
-			<a href="mailto:contact@sanyamseac.rf.gd">contact@sanyamseac.rf.gd</a>
+			<a href="mailto:help@estuary.chat">help@estuary.chat</a>
 		</nav>
 	</div>
 	<div class="wrap">
