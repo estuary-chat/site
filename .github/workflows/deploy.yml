@@ -23,6 +23,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      SERVER: 129.225.98.90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,20 +42,23 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }} # GitHub's API allows more requests with it
 
+      # The machine's own address: estuary.chat is Cloudflare's proxy, which SSH can't go through.
       - name: Send it to the server
         shell: bash # stops when any part of the pipe fails
         env:
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
-          SERVER_KEY: estuary.chat ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDMuENvGOuzKkPKU1NjFg/0oL3E3jNuo8iyAs05o22Xq
+          SERVER_KEY: ${{ env.SERVER }} ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDMuENvGOuzKkPKU1NjFg/0oL3E3jNuo8iyAs05o22Xq
         run: |
           umask 077
           echo "${DEPLOY_KEY:?is not set (README.md, Deploy)}" > "$RUNNER_TEMP/key"
           echo "$SERVER_KEY" > "$RUNNER_TEMP/known_hosts"
           tar -cz build -C deploy Caddyfile | ssh -T -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
-            ubuntu@estuary.chat
+            "ubuntu@$SERVER"
 
+      # Asks the machine itself, since Cloudflare can change pages or turn a runner away.
       - name: Check that it's live
         run: |
-          curl -fsS --retry 3 https://estuary.chat/ | cmp - build/index.html
-          curl -fsS --retry 3 https://estuary.chat/widgets/checklist | cmp - build/widget/checklist.html
+          live() { curl -fsS --retry 3 --resolve "estuary.chat:443:$SERVER" "https://estuary.chat$1"; }
+          live / | cmp - build/index.html
+          live /widgets/checklist | cmp - build/widget/checklist.html

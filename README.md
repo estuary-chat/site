@@ -195,7 +195,7 @@ SvelteKit 3 takes its configuration in `vite.config.ts` (there is no `svelte.con
 
 ## Deploy
 
-The machine (`ssh ubuntu@estuary.chat`, Ubuntu; on campus Wi-Fi port 22 needs Cloudflare
+The machine (`ssh ubuntu@129.225.98.90`, Ubuntu; on campus Wi-Fi port 22 needs Cloudflare
 WARP) runs Caddy from Caddy's apt repository.
 
 **Every push to `main` deploys** (`.github/workflows/deploy.yml`): GitHub tests and builds the site, sends
@@ -211,8 +211,8 @@ The workflow doesn't update these on the server:
 
 - **The script**, `/usr/local/sbin/estuary-deploy`. After changing `deploy/receive.sh`:
   ```sh
-  scp deploy/receive.sh ubuntu@estuary.chat:/tmp/
-  ssh ubuntu@estuary.chat 'sudo install -m 755 /tmp/receive.sh /usr/local/sbin/estuary-deploy && rm /tmp/receive.sh'
+  scp deploy/receive.sh ubuntu@129.225.98.90:/tmp/
+  ssh ubuntu@129.225.98.90 'sudo install -m 755 /tmp/receive.sh /usr/local/sbin/estuary-deploy && rm /tmp/receive.sh'
   ```
 - **The workflow's SSH key.** The private half is the repository's secret `DEPLOY_KEY` (Settings › Secrets
   and variables › Actions). The public half is in `/home/ubuntu/.ssh/authorized_keys`, on a line that lets
@@ -225,7 +225,7 @@ Without GitHub, from a machine that has its own access:
 
 ```sh
 npm run build
-tar -cz build -C deploy Caddyfile | ssh ubuntu@estuary.chat sudo /usr/local/sbin/estuary-deploy
+tar -cz build -C deploy Caddyfile | ssh ubuntu@129.225.98.90 sudo /usr/local/sbin/estuary-deploy
 ```
 
 First setup of HTTPS (done once, 2026-12-03): `deploy/caddy-zerossl.conf` goes to
@@ -237,7 +237,16 @@ Ports 80 and 443 are open in the machine's iptables (saved with netfilter-persis
 Caddy gets a certificate for each name at the top of `deploy/Caddyfile`, once the name's DNS points at
 the machine. Until then it keeps trying, and the other name isn't affected.
 
-`estuary.chat` is on Cloudflare, where its `A` record has to be "DNS only" (the grey cloud). Through
-Cloudflare's proxy SSH doesn't connect, so nothing deploys, and pages arrive changed (it rewrites email
-links and adds a script). `estuary.devs.surf` has to stay: the app up to 0.11.0, the push settings those
+`estuary.chat` is on Cloudflare and can go through its proxy (the orange cloud). SSH can't, so the deploy
+and the commands above use the machine's address, `129.225.98.90`; if that changes, change it here, in
+`deploy/push/README.md`, in the workflow (`SERVER`) and in the DNS of both names. With the proxy on, in
+Cloudflare's dashboard:
+
+- SSL/TLS mode **Full (strict)**. "Flexible" makes an endless redirect, because Caddy sends http to https.
+- **Always Use HTTPS** off: Caddy does it, and its certificates are renewed over plain http.
+- **Email Address Obfuscation** and **Web Analytics** off: they change the pages and add scripts.
+- **Bot Fight Mode** off, and **Browser Integrity Check** skipped for `/_matrix/push/`: homeservers aren't
+  browsers, and one that's turned away can't send notifications.
+
+`estuary.devs.surf` has to stay: the app up to 0.11.0, the push settings those
 versions made on homeservers, and widgets already added to rooms have that address.

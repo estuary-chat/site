@@ -15,7 +15,7 @@ stores nothing and logs only warnings (no access lines, no ids, no addresses).
 
 1. In the Firebase console: Project settings › Service accounts › Generate new private key. Keep
    the JSON file off the repository and out of chat.
-2. On the machine (`ssh ubuntu@estuary.chat`):
+2. On the machine (`ssh ubuntu@129.225.98.90`):
 
    ```sh
    sudo apt install python3-venv
