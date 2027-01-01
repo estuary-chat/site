@@ -85,7 +85,8 @@ the outcome, and the script removes them.
 `https://estuary.chat/widgets/<name>`: small apps for Matrix rooms,
 in `widgets/`: `availability` (when can everyone make it), `checklist`, `signup` (who brings what, who
 takes which time), `qna` (questions and answers), `expenses`, `playlist` (songs on YouTube),
-`countdown`, `random` (picks people, from a list or a number), and the games `chess`, `connect4`,
+`countdown`, `random` (picks people, from a list or a number), `wheel` (choices on a wheel to spin again
+and again), and the games `chess`, `connect4`,
 `ludo`, `snakes`, `tambola`, `rummy` and `poker`.
 They work in any client with the widget API (`matrix-widget-api`) and MSC3869 relations: Estuary,
 Element Web and Desktop.
@@ -158,7 +159,7 @@ https://www.youtube.com` in `deploy/Caddyfile`. Nothing is asked when others ope
 change and ignores what isn't allowed, the same way on everyone's device. Snapshots count only when
 the state event names them, which needs the power to change the room's state. Known limits: someone
 can delete (redact) their own past moves, and homeserver admins could influence dice,
-deals and random picks, which come from the event ID.
+deals, random picks and where a wheel stops, which come from the event ID.
 
 **Colours:** the site's, in light or dark as the client says. The widget API has no colours, so a
 client can fill in `$chat.estuary.client_colors` with its Material 3 scheme, and send it again as

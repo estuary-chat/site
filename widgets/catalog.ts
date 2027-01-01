@@ -65,6 +65,12 @@ export const GROUPS: { title: string; widgets: Widget[] }[] = [
 				title: 'Pick at random',
 				icon: 'shuffle',
 				about: 'Who goes first, where to eat, heads or tails, any number. Nobody can fix what comes up.'
+			},
+			{
+				name: 'wheel',
+				title: 'Spin the wheel',
+				icon: 'attractions',
+				about: 'Put choices on a wheel and watch it decide. Everyone can add to it, and it stops at the same place for all.'
 			}
 		]
 	},

@@ -20,6 +20,7 @@ import * as random from '../src/random/model.ts';
 import * as signup from '../src/signup/model.ts';
 import * as snakes from '../src/snakes/model.ts';
 import * as tambola from '../src/tambola/model.ts';
+import * as wheel from '../src/wheel/model.ts';
 
 const A = '@a:x';
 const B = '@b:x';
@@ -334,6 +335,85 @@ test('random: drawn from the event, no repeats, and no taking a pick back', () =
 	assert.deepEqual(room.state.picks[0].out.map(Number).sort((a, b) => a - b), [-3, -2, -1, 0, 1, 2, 3]);
 	for (let n = 10; n < 40; n++) assert.ok(room.do(B, { ...people, id: uid(n) }));
 	assert.equal(room.state.picks.length, 20, 'the last ones');
+});
+
+test('wheel: stops where the event says, the same for everyone, and nobody can take a spin back', () => {
+	const room = play(wheel);
+	const put = { t: 'put', id: uid(1), v: 'Dinner', from: ['Pizza', 'Dosa', 'Momos'], once: false };
+	const spin = (n: number) => ({ t: 'spin', id: uid(1), s: uid(n) });
+	const first = () => room.state.wheels[0];
+	assert.ok(!room.do(A, spin(1)), 'no wheel yet');
+	for (const wrong of [{ v: '' }, { from: ['Pizza'] }, { from: ['Pizza', ' Pizza'] }, { from: ['Pizza', ''] }, { from: ['Pizza', 5] }, { from: 'Pizza' }, { from: Array.from({ length: 41 }, (_, i) => `${i}`) }, { id: 'x' }])
+		assert.ok(!room.do(A, { ...put, ...wrong }), JSON.stringify(wrong));
+	assert.ok(room.do(A, put));
+	assert.ok(!room.do(B, spin(1), { id: null }), 'not before it is sent');
+	assert.ok(room.do(B, spin(1), { id: '$one' }), 'anyone may spin');
+	assert.ok(!room.do(B, spin(1)), 'the same spin again');
+	const same = play(wheel);
+	same.do(A, put);
+	same.do(B, spin(1), { id: '$one' });
+	assert.deepEqual([same.state.wheels[0].stop, same.state.wheels[0].spins[0].o], [first().stop, first().spins[0].o]);
+	// Every choice comes up, about as often as the others.
+	const counts = [0, 0, 0];
+	for (let i = 0; i < 6000; i++) {
+		const one = play(wheel);
+		one.do(A, put);
+		one.do(A, spin(1), { id: `$${i}` });
+		const { stop, spins } = one.state.wheels[0];
+		assert.ok(stop && stop.at >= 12 && stop.at <= 88 && stop.from[stop.i] === spins[0].o);
+		counts[stop.i]++;
+	}
+	assert.ok(counts.every((count) => count > 1850 && count < 2150), counts.join());
+	// Anyone may add; only its maker and moderators change or delete it.
+	assert.ok(room.do(C, { t: 'add', id: uid(1), o: 'Idli' }));
+	assert.ok(!room.do(C, { t: 'add', id: uid(1), o: ' Idli ' }), 'on there already');
+	assert.ok(!room.do(B, { ...put, v: 'Lunch' }));
+	assert.ok(!room.do(B, { t: 'del', id: uid(1) }));
+	assert.ok(room.do(B, { ...put, v: 'Lunch' }, { moderator: true }));
+	assert.deepEqual([first().v, first().by, first().spins.length], ['Lunch', A, 1], 'still its maker and its spins');
+	for (let n = 10; n < 40; n++) assert.ok(room.do(B, spin(n)));
+	assert.equal(first().spins.length, 10, 'the last ones');
+	assert.ok(room.do(A, { t: 'del', id: uid(1) }));
+	assert.equal(wheel.latest(room.state.wheels), undefined);
+	for (let n = 1; n <= 10; n++) assert.ok(room.do(A, { ...put, id: uid(n) }));
+	assert.ok(!room.do(A, { ...put, id: uid(11) }), 'enough for one person');
+	room.do(C, { t: 'spin', id: uid(4), s: uid(99) });
+	assert.equal(wheel.latest(room.state.wheels)?.id, uid(4));
+});
+
+test('wheel: what comes up is taken off, and put back', () => {
+	const room = play(wheel);
+	const put = { t: 'put', id: uid(1), v: 'Dishes', from: ['A', 'B', 'C'], once: true };
+	const first = () => room.state.wheels[0];
+	room.do(A, put);
+	assert.ok(!room.do(A, { t: 'back', id: uid(1) }), 'nothing to put back');
+	room.do(A, { t: 'spin', id: uid(1), s: uid(1) });
+	const [{ o }] = first().spins;
+	assert.deepEqual(wheel.live(first()), put.from.filter((one) => one !== o));
+	assert.deepEqual(wheel.face(first()), { from: put.from, stop: first().stop }, 'still shown as it stopped');
+	// Changed by hand: what came up stays off, as long as it's on the wheel.
+	room.do(A, { ...put, from: [...put.from, 'D'] });
+	assert.deepEqual([first().off, wheel.face(first())], [[o], { from: [...put.from, 'D'].filter((one) => one !== o), stop: null }]);
+	room.do(B, { t: 'spin', id: uid(1), s: uid(2) });
+	room.do(B, { t: 'spin', id: uid(1), s: uid(3) });
+	assert.equal(new Set(first().spins.map((spin) => spin.o)).size, 3, 'nothing twice');
+	assert.equal(wheel.live(first()).length, 1);
+	assert.ok(!room.do(A, { t: 'spin', id: uid(1), s: uid(4) }), 'only one left');
+	room.do(A, { ...put, from: first().off });
+	assert.deepEqual(first().off, [], 'never an empty wheel');
+	room.do(B, { t: 'spin', id: uid(1), s: uid(5) });
+	assert.ok(room.do(C, { t: 'back', id: uid(1) }));
+	assert.equal(wheel.live(first()).length, 3);
+});
+
+test('wheel: the choice that came up is at the pointer', () => {
+	for (const count of [2, 3, 7, 40])
+		for (let i = 0; i < count; i++) {
+			const part = 360 / count;
+			// Where each choice begins and ends once it's turned; the pointer is at 0.
+			const begins = i * part + wheel.angleOf({ from: [], i, at: 12 }, count) - 360;
+			assert.ok(begins < 0 && begins + part > 0, `${i} of ${count}`);
+		}
 });
 
 test('countdown: days, years, exact times, and who may change one', () => {

@@ -37,6 +37,8 @@ import snakesRoom from '../src/snakes/demo.ts';
 import * as snakes from '../src/snakes/model.ts';
 import tambolaRoom from '../src/tambola/demo.ts';
 import * as tambola from '../src/tambola/model.ts';
+import wheelRoom from '../src/wheel/demo.ts';
+import * as wheel from '../src/wheel/model.ts';
 
 const raw = (op: unknown) => {
 	must(isRaw(op));
@@ -60,6 +62,7 @@ test('trying it out: every room has something in it, all of it allowed', () => {
 	assert.equal(opened(checklist, checklistRoom).state.items.length, 5);
 	assert.equal(opened(countdown, countdownRoom).state.items.length, 4);
 	assert.equal(opened(random, randomRoom).state.picks.length, 2);
+	assert.deepEqual(opened(wheel, wheelRoom).state.wheels.map(({ from, off, spins }) => [from.length, off.length, spins.length]), [[4, 1, 1], [6, 0, 1]]);
 	const sheet = opened(signup, signupRoom).state;
 	assert.deepEqual([sheet.slots.length, signup.missing(sheet)], [4, 3]);
 	assert.equal(opened(tambola, tambolaRoom).state.games[0].pl.length, 4);
